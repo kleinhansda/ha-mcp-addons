@@ -27,7 +27,13 @@ fi
 [[ "$cmd" != *..* ]] || fehler "'..' ist nicht erlaubt"
 read -r -a a <<< "$cmd"
 akt="${a[0]}"; x1="${a[1]:-}"; x2="${a[2]:-}"
-[ "${#a[@]}" -le 3 ] || fehler "zu viele Argumente"
+if [ "$akt" = grep ]; then
+  # grep <muster aus mehreren Wörtern> <datei>: die Datei ist das letzte Wort, das Muster alles davor
+  [ "${#a[@]}" -le 10 ] || fehler "zu viele Argumente (grep: höchstens 8 Wörter Muster, dann die Datei)"
+  if [ "${#a[@]}" -ge 3 ]; then x1="${a[*]:1:${#a[@]}-2}"; x2="${a[${#a[@]}-1]}"; fi
+else
+  [ "${#a[@]}" -le 3 ] || fehler "zu viele Argumente (Aktion und höchstens zwei Angaben; Pipes, Optionen und Platzhalter gibt es nicht)"
+fi
 echo "$(date -Iseconds) OK ${cmd}" >> "$LOG" 2>/dev/null
 
 zahl() { [[ "${1:-}" =~ ^[0-9]{1,5}$ ]] && echo "$1" || echo "${2}"; }
@@ -63,7 +69,10 @@ case "$akt" in
   hilfe)
     echo "Aktionen: info [core|supervisor|os|host|resolution], check, logs <core|supervisor|host|<app>> [zeilen],"
     echo "apps, ls <pfad>, cat <datei>, tail <datei> [zeilen], grep <muster> <datei>, du <pfad>, df,"
-    echo "neustart <core|<app>>, app_start <app>, app_stop <app>" ;;
+    echo "neustart <core|<app>>, app_start <app>, app_stop <app>"
+    echo "Keine Pipes, Optionen oder Platzhalter; grep sucht wörtlich (Muster darf Leerzeichen enthalten)."
+    echo "Logs: /config/home-assistant.log gibt es nicht, dafür logs core (bzw. supervisor, host, <app>)."
+    echo "Versteckte Ordner (.storage, .ssh) und Dateien mit Geheimnissen sind gesperrt; Konfiguration über die Home-Assistant-Werkzeuge lesen." ;;
   info)
     case "${x1:-core}" in
       core|supervisor|os|host|resolution) ha "${x1:-core}" info --no-progress 2>&1 || ha "${x1:-core}" info 2>&1 ;;
@@ -77,7 +86,10 @@ case "$akt" in
       *) slug "$x1"; ha_apps logs "$x1" 2>&1 | tail -n "$n" ;;
     esac ;;
   apps) ha_apps 2>&1 | head -c "$MAX_BYTES" ;;
-  ls) pfad "$x1"; ls -la --time-style=long-iso -- "$P" 2>&1 | grep -v ' \.[^ ]*$' | head -n 500 ;;
+  ls)
+    pfad "$x1"
+    # GNU ls mit ISO-Zeit, sonst BusyBox-ls ohne diese Option
+    { ls -la --time-style=long-iso -- "$P" 2>/dev/null || ls -la -- "$P" 2>&1; } | grep -v ' \.[^ ]*$' | head -n 500 ;;
   cat)
     pfad "$x1"
     [ -f "$P" ] || fehler "keine Datei: $P"

@@ -1,7 +1,7 @@
 """
 title: HA-SSH
 author: David
-version: 1.0.0
+version: 1.1.0
 description: Eingeschränkter SSH-Zugang zu Home Assistant über das Advanced-SSH-Add-on: Logs (Core, Supervisor, Host, Apps), Konfigurationsprüfung, Infos, Dateien unter /config, /share und /media lesen (ohne Geheimnisse), Speicherplatz; Neustarts nur per Ventil. Ein Prüfskript auf dem HA-Host erzwingt die Befehlsliste.
 requirements: asyncssh
 """
@@ -115,7 +115,7 @@ class Tools:
 
     async def ha_ssh(self, befehl: str, __event_emitter__=None) -> str:
         """
-        Eine Aktion auf dem HA-Host. Aktionen: hilfe; info [core|supervisor|os|host|resolution]; check; logs <core|supervisor|host|app-slug> [zeilen]; apps; ls <pfad>; cat <datei>; tail <datei> [zeilen]; grep <wort> <datei>; du <pfad>; df; neustart <core|app-slug>; app_start/app_stop <app-slug>. Pfade absolut unter /config, /share, /media.
+        Eine Aktion auf dem HA-Host. Aktionen: hilfe; info [core|supervisor|os|host|resolution]; check; logs <core|supervisor|host|app-slug> [zeilen]; apps; ls <pfad>; cat <datei>; tail <datei> [zeilen]; grep <text> <datei> (wörtlich, Leerzeichen erlaubt); du <pfad>; df; neustart <core|app-slug>; app_start/app_stop <app-slug>. Pfade absolut unter /config, /share, /media. Keine Pipes, Optionen oder Platzhalter. Core-Log mit „logs core“ (eine Datei /config/home-assistant.log gibt es nicht). .storage und Geheimnisse sind gesperrt.
         :param befehl: z. B. "logs core 200" oder "cat /config/automations.yaml"
         :return: Exit-Code und Ausgabe (gekürzt)
         """
