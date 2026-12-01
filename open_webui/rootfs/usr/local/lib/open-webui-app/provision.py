@@ -5,9 +5,11 @@ der Tabelle "config" stehen. Bei einer bestehenden Datenbank (Neustart, Übernah
 schreibt dieses Skript deshalb vor dem Start genau diese Schlüssel:
 
 - web.search.*: Engine searxng mit der internen URL (nur wenn SEARXNG_QUERY_URL gesetzt)
-- terminal_server.connections: ein Eintrag mit der id "ha-open-terminal". Andere
-  Einträge bleiben unberührt, Freigaben (config.access_grants) und "enabled" des
-  eigenen Eintrags ebenfalls. Ohne Schlüssel wird der eigene Eintrag entfernt.
+- machines.connections (bis Open WebUI 0.13.4 terminal_server.connections): ein Eintrag mit
+  der id "ha-open-terminal". Andere Einträge bleiben unberührt, Freigaben
+  (config.access_grants) und "enabled" des eigenen Eintrags ebenfalls. Ohne Schlüssel wird der
+  eigene Eintrag entfernt. Alte Schlüssel terminal_server.* werden vorher wie in Open WebUI
+  selbst nach machines.* verschoben; gibt es den neuen Schlüssel schon, fällt der alte weg.
 
 Aufruf: python3 provision.py <webui.db>; Werte kommen aus der Umgebung.
 """
@@ -18,6 +20,7 @@ import sys
 import time
 
 TERMINAL_ID = "ha-open-terminal"
+ALT, NEU = "terminal_server.", "machines."  # Open WebUI 0.13.5: Terminals heißen jetzt Machines
 
 
 def log(msg):
@@ -49,9 +52,17 @@ def main(db_path):
         put("web.search.searxng_query_url", query_url)
         log("Web-Suche: SearXNG eingetragen")
 
+    for (alt_key,) in con.execute("select key from config where key like ?", (ALT + "%",)).fetchall():
+        neu_key = NEU + alt_key[len(ALT):]
+        if con.execute("select 1 from config where key = ?", (neu_key,)).fetchone() is None:
+            con.execute("update config set key = ? where key = ?", (neu_key, alt_key))
+            log(f"{alt_key} → {neu_key}")
+        else:
+            con.execute("delete from config where key = ?", (alt_key,))
+
     url = os.environ.get("APP_TERMINAL_URL", "")
     key = os.environ.get("APP_TERMINAL_KEY", "")
-    conns = get("terminal_server.connections") or []
+    conns = get(NEU + "connections") or []
     if not isinstance(conns, list):
         conns = []
     mine = next((c for c in conns if isinstance(c, dict) and c.get("id") == TERMINAL_ID), None)
@@ -59,10 +70,10 @@ def main(db_path):
     if key and url:
         entry = dict(mine or {"id": TERMINAL_ID, "name": "Open Terminal", "enabled": True, "config": {}})
         entry.update({"url": url, "path": "/openapi.json", "key": key, "auth_type": "bearer"})
-        put("terminal_server.connections", others + [entry])
+        put(NEU + "connections", others + [entry])
         log(f"Open Terminal eingetragen: {url}")
     elif mine is not None:
-        put("terminal_server.connections", others)
+        put(NEU + "connections", others)
         log("Open Terminal ausgetragen (kein Schlüssel gesetzt)")
 
     con.commit()

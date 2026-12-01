@@ -142,9 +142,9 @@ curl -fsS -X POST http://127.0.0.1:18080/api/v1/auths/signup -H 'Content-Type: a
 T=$(token)
 searxng_ok
 [ "$(web_engine "$T")" = "searxng true" ] || { echo "FEHLER: Web-Suche: $(web_engine "$T")"; exit 1; }
-list=$(curl -fsS http://127.0.0.1:18080/api/v1/terminals/ -H "Authorization: Bearer $T")
+list=$(curl -fsS http://127.0.0.1:18080/api/v1/machines/ -H "Authorization: Bearer $T")
 jq -e 'map(.id) | index("ha-open-terminal")' <<<"$list" >/dev/null || { echo "FEHLER: Terminal nicht gelistet: $list"; exit 1; }
-via=$(curl -fsS http://127.0.0.1:18080/api/v1/terminals/ha-open-terminal/files/cwd -H "Authorization: Bearer $T" | jq -r .home)
+via=$(curl -fsS http://127.0.0.1:18080/api/v1/machines/ha-open-terminal/files/cwd -H "Authorization: Bearer $T" | jq -r .home)
 [ "$via" = "$home" ] || { echo "FEHLER: Terminal über Open WebUI: '$via'"; exit 1; }
 echo "Terminal über Open WebUI erreichbar"
 docker stop owui-test >/dev/null
@@ -171,6 +171,6 @@ sudo cmp "$W/d1/.webui_secret_key" "$W/d2/.webui_secret_key" || { echo "FEHLER: 
 T=$(token)
 [ -n "$T" ] && [ "$T" != "null" ] || { echo "FEHLER: Anmeldung mit übernommenem Nutzer"; exit 1; }
 [ "$(web_engine "$T")" = "searxng true" ] || { echo "FEHLER: Web-Suche nach Übernahme: $(web_engine "$T")"; exit 1; }
-[ "$(curl -fsS http://127.0.0.1:18080/api/v1/terminals/ -H "Authorization: Bearer $T" | jq length)" = "0" ] || { echo "FEHLER: Terminal noch eingetragen"; exit 1; }
+[ "$(curl -fsS http://127.0.0.1:18080/api/v1/machines/ -H "Authorization: Bearer $T" | jq length)" = "0" ] || { echo "FEHLER: Terminal noch eingetragen"; exit 1; }
 compgen -G "$W/c2/import.erledigt-*" >/dev/null || { echo "FEHLER: Import-Ordner nicht umbenannt"; exit 1; }
 echo "Alles ok"
