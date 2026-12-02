@@ -27,7 +27,15 @@ fi
 [[ "$cmd" != *..* ]] || fehler "'..' ist nicht erlaubt"
 read -r -a a <<< "$cmd"
 akt="${a[0]}"; x1="${a[1]:-}"; x2="${a[2]:-}"
+gross=""
 if [ "$akt" = grep ]; then
+  # Schalter vor dem Muster (-n, -i, -in …) nicht als Muster lesen: -i sucht ohne Groß-/Kleinschreibung,
+  # Zeilennummern gibt es immer, andere Schalter haben keine Wirkung
+  while [ "${#a[@]}" -gt 2 ] && [[ "${a[1]}" == -* ]]; do
+    [[ "${a[1]}" == *i* ]] && gross=1
+    a=("${a[0]}" "${a[@]:2}")
+  done
+  x1="${a[1]:-}"; x2="${a[2]:-}"
   # grep <muster aus mehreren Wörtern> <datei>: die Datei ist das letzte Wort, das Muster alles davor
   [ "${#a[@]}" -le 10 ] || fehler "zu viele Argumente (grep: höchstens 8 Wörter Muster, dann die Datei)"
   if [ "${#a[@]}" -ge 3 ]; then x1="${a[*]:1:${#a[@]}-2}"; x2="${a[${#a[@]}-1]}"; fi
@@ -70,7 +78,7 @@ case "$akt" in
     echo "Aktionen: info [core|supervisor|os|host|resolution], check, logs <core|supervisor|host|<app>> [zeilen],"
     echo "apps, ls <pfad>, cat <datei>, tail <datei> [zeilen], grep <muster> <datei>, du <pfad>, df,"
     echo "neustart <core|<app>>, app_start <app>, app_stop <app>"
-    echo "Keine Pipes, Optionen oder Platzhalter; grep sucht wörtlich (Muster darf Leerzeichen enthalten)."
+    echo "Keine Pipes, Optionen oder Platzhalter; grep sucht wörtlich (Muster darf Leerzeichen enthalten), immer mit Zeilennummern, grep -i ohne Groß-/Kleinschreibung."
     echo "Logs: /config/home-assistant.log gibt es nicht, dafür logs core (bzw. supervisor, host, <app>)."
     echo "Versteckte Ordner (.storage, .ssh) und Dateien mit Geheimnissen sind gesperrt; Konfiguration über die Home-Assistant-Werkzeuge lesen." ;;
   info)
@@ -104,7 +112,7 @@ case "$akt" in
     [ -n "$x1" ] && [ -n "$x2" ] || fehler "grep <muster> <datei>"
     pfad "$x2"
     [ -f "$P" ] || fehler "keine Datei: $P"
-    grep -n -I -F -e "$x1" -- "$P" 2>&1 | head -n 300 ;;
+    grep -n -I -F ${gross:+-i} -e "$x1" -- "$P" 2>&1 | head -n 300 ;;
   du) pfad "$x1"; du -h -d 1 -- "$P" 2>/dev/null | sort -rh | head -n 50 ;;
   df) df -h 2>&1 | grep -v -E '^(overlay|shm|tmpfs)' ;;
   neustart)
