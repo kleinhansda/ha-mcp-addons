@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.13.5 (2026-12-02)
+
+- Open WebUI 0.13.4 → 0.13.5, [Release-Notes](https://github.com/open-webui/open-webui/releases/tag/v0.13.5)
+- Vor dem Update ein Backup anlegen lassen: Datenbank-Migrationen lassen sich nicht rückgängig machen
+- **Terminals heißen in Open WebUI jetzt „Machines“.** Die App trägt Open Terminal deshalb unter
+  `machines.connections` ein (Umgebungsvariable `MACHINE_CONNECTIONS`) und verschiebt alte
+  Einträge `terminal_server.*` beim Start. Ohne diese Anpassung hätte die App bei jedem Neustart
+  den alten Schlüssel geschrieben, den Open WebUI dann verwirft: Änderungen an Adresse oder
+  Schlüssel von Open Terminal wären nicht mehr angekommen.
+- Der tägliche Versions-Check scheiterte seit dem 25.11. am Selbsttest, weil die Liste der
+  Terminals jetzt unter `/api/v1/machines/` liegt; deshalb kam das Update nicht automatisch.
+
 ## 0.13.4.2 (2026-11-23)
 
 - **Web-Suche: SearXNG auf Stand 23.11.2026** (vorher 30.10.). Google, DuckDuckGo und Startpage

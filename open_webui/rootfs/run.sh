@@ -125,9 +125,9 @@ if [ -n "$APP_TERMINAL_KEY" ] && [ -z "$APP_TERMINAL_URL" ]; then
   fi
 fi
 if [ -n "$APP_TERMINAL_KEY" ] && [ -n "$APP_TERMINAL_URL" ]; then
-  TERMINAL_SERVER_CONNECTIONS=$(jq -cn --arg url "$APP_TERMINAL_URL" --arg key "$APP_TERMINAL_KEY" \
+  MACHINE_CONNECTIONS=$(jq -cn --arg url "$APP_TERMINAL_URL" --arg key "$APP_TERMINAL_KEY" \
     '[{id:"ha-open-terminal",name:"Open Terminal",enabled:true,url:$url,path:"/openapi.json",key:$key,auth_type:"bearer",config:{}}]')
-  export TERMINAL_SERVER_CONNECTIONS
+  export MACHINE_CONNECTIONS
   log "Open Terminal: $APP_TERMINAL_URL (nur für Admins, Freigaben im Admin-Bereich unter Integrationen)"
 fi
 export APP_TERMINAL_KEY APP_TERMINAL_URL
