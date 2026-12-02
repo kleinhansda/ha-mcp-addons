@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.18.9.1 (2026-12-02)
+
+- **Sicherheit, Mehrbenutzer: neue Konten wieder mit UIDs ab 20000.** Open Terminal vergibt seit
+  0.18 die UIDs neuer Konten selbst ab 1000 und übergeht damit die Untergrenze der App. Ein neues
+  Konto konnte so die UID des Besitzers von Dateien unter /share bekommen und diese trotz Sperre
+  lesen (im Test: Familie liest /share/geheim). Bestehende Konten behalten ihre UID; betroffen waren
+  nur Konten, die seit dem Update auf 0.18.9 neu angelegt wurden.
+- **Neue Option „Coding-Agenten“, Vorgabe: aus.** Das Image von Open Terminal bringt Claude Code und
+  Codex mit; Open WebUI fragt sie bei jedem Öffnen ab und bietet sie an, auch Nicht-Administratoren
+  im Mehrbenutzer-Modus. Ohne Konto beim jeweiligen Anbieter funktionieren sie nicht. In der Option
+  die erlaubten Agenten eintragen, um sie wieder anzubieten.
+
 ## 0.18.9 (2026-12-02)
 
 - Open Terminal 0.17.22 → 0.18.9, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.18.9)

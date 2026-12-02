@@ -155,6 +155,7 @@ das Terminal nicht ändern darf.
 | `work_dir` | Arbeitsordner unter `/share`, im Terminal als `~/work`. Leer = kein Link |
 | `writable_dirs` | Ordner relativ zu `/share`, in die das Terminal zusätzlich schreiben darf, siehe [Pfade und Schreibrechte](#pfade-und-schreibrechte) |
 | `multi_user`, `admin_users`, `family_dir` | Mehrbenutzer, siehe [Mehrbenutzer](#mehrbenutzer-familie) |
+| `coding_agents` | Coding-Agenten, die Open WebUI im Terminal starten darf (z. B. `claude-code`, `codex`; jeder braucht ein Konto beim Anbieter). Leer = keine; Open Terminal fragt dann auch keine Modelle ab |
 | `webdav` | WebDAV-Ziel für rclone, siehe [WebDAV](#webdav-nur-administratoren) |
 | `webdav2` | Zweites WebDAV-Ziel, z. B. eine zweite Nextcloud, siehe [WebDAV](#webdav-nur-administratoren) |
 | `mailbox_drive` | mailbox.org Drive als zweites WebDAV-Ziel, siehe [WebDAV](#webdav-nur-administratoren) |

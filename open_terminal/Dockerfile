@@ -136,6 +136,7 @@ RUN site=$(python3 -c 'import open_terminal, os; print(os.path.dirname(os.path.d
   && printf 'import sys; sys.path.append("/usr/local/lib/open-terminal-app"); import ot_schutz\n' > "$site/zz_ot_schutz.pth" \
   && python3 /usr/local/lib/open-terminal-app/test_ot_schutz.py \
   && OT_SCHUTZ=1 python3 -c 'import open_terminal.utils.fs as f; assert f.UserFS._ot_schutz' \
+  && OT_SCHUTZ=1 python3 -c 'import open_terminal.utils.user_isolation as u; assert u._allocate_uid._ot_schutz and u._allocate_uid("neu", {}) >= 20000' \
   && python3 -c 'import open_terminal.utils.fs as f; assert not getattr(f.UserFS, "_ot_schutz", False)'
 
 RUN chmod 755 /run.sh /usr/local/bin/terminal-pakete /usr/local/bin/terminal-konten \

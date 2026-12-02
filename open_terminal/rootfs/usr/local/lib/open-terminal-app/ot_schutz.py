@@ -10,6 +10,10 @@ Geprüft wird der echte Pfad (Links aufgelöst), damit ein Link im Home nicht hi
 Ist der Speicher eines Kontos voll (Datei .speicher-voll im Arbeitsbereich, gesetzt von
 terminal-konten), lehnt die Datei-API Schreiben ab; Löschen bleibt erlaubt.
 
+Neue Konten: Open Terminal (ab 0.18) vergibt UIDs selbst ab 1000 und übergeht damit UID_MIN aus
+login.defs. Fiele eine UID mit dem Besitzer von Dateien unter /share zusammen, läse das Konto sie
+über die Besitzerrechte, trotz ACL-Sperre. Die Vergabe beginnt deshalb hier bei UID_AB.
+
 Aktiv nur mit OT_SCHUTZ=1 (setzt run.sh im Mehrbenutzer-Modus), geladen über eine .pth-Datei.
 Umgebung:
   OT_SCHUTZ_ADMIN_HOME  Home der Administratoren (/data/home): dort keine Einschränkung
@@ -19,6 +23,7 @@ Umgebung:
 import os
 
 LESEN = ("/usr", "/opt", "/etc")
+UID_AB = 20000  # wie UID_MIN in /etc/login.defs (Dockerfile) und terminal-konten
 GEMEINSAM = "gemeinsam"
 VOLL = ".speicher-voll"
 
@@ -26,6 +31,33 @@ VOLL = ".speicher-voll"
 def _unter(pfad, wurzel):
     wurzel = wurzel.rstrip("/") or "/"
     return pfad == wurzel or pfad.startswith(wurzel + "/")
+
+
+def _uid_vergabe(_ui):
+    """Ersatz für open_terminal.utils.user_isolation._allocate_uid mit Untergrenze UID_AB."""
+    import grp
+    import pwd
+
+    def _allocate_uid(username, homes):
+        used = {g.gr_gid for g in grp.getgrall()}
+        for pw in pwd.getpwall():
+            used.update((pw.pw_uid, pw.pw_gid))
+        used.update((os.geteuid(), os.getegid()))
+        for name, info in homes.items():
+            if name != username:
+                used.update((info.st_uid, info.st_gid))
+        alt = homes.get(username)
+        if alt and UID_AB <= alt.st_uid <= 60000 and alt.st_uid not in used:
+            return alt.st_uid
+        for uid in range(UID_AB, 60001):
+            if uid not in used:
+                return uid
+        raise RuntimeError("No free workspace UID/GID")
+
+    if not callable(getattr(_ui, "_allocate_uid", None)):
+        raise RuntimeError("open_terminal.utils.user_isolation._allocate_uid fehlt")
+    _allocate_uid._ot_schutz = True
+    _ui._allocate_uid = _allocate_uid
 
 
 def einrichten():
@@ -86,6 +118,8 @@ def einrichten():
     _fs.UserFS._check_path = _check_path
     for name in ("write", "write_bytes", "mkdir", "move"):
         setattr(_fs.UserFS, name, schreibschutz(getattr(_fs.UserFS, name)))
+    from open_terminal.utils import user_isolation as _ui
+    _uid_vergabe(_ui)
     _fs.UserFS._ot_schutz = True
     return True
 

@@ -144,7 +144,7 @@ if [ "$(jq -r '.multi_user // false' "$OPTIONS")" = "true" ]; then
   # beschränken (ot_schutz, über .pth geladen). Ohne aktiven Schutz nicht starten.
   FAMILIE=$(jq -r '.family_dir // ""' "$OPTIONS")
   export OT_SCHUTZ=1 OT_SCHUTZ_ADMIN_HOME="$HOME_DIR" OT_SCHUTZ_FAMILIE="${FAMILIE:+/share/$FAMILIE}"
-  python3 -c 'import open_terminal.utils.fs as f; assert getattr(f.UserFS, "_ot_schutz", False)' \
+  python3 -c 'import open_terminal.utils.fs as f, open_terminal.utils.user_isolation as u; assert getattr(f.UserFS, "_ot_schutz", False) and getattr(u._allocate_uid, "_ot_schutz", False)' \
     || fail "Schutz der Datei-Werkzeuge (ot_schutz) nicht aktiv, Start abgebrochen"
   quota=$(jq -r '.quota_gb // 10' "$OPTIONS")
   log "Mehrbenutzer: an (Homes unter $DATA/homes, Arbeitsbereiche unter /share/${FAMILIE:-–}, Speicher je Konto: $([ "$quota" = 0 ] && echo unbegrenzt || echo "$quota GB"))"
@@ -154,6 +154,15 @@ fi
 # WebDAV-Zugang (nur Mehrbenutzer mit Administratoren, sonst entfernt)
 /usr/local/bin/terminal-konten webdav
 
+# Coding-Agenten (Claude Code, Codex …): nur die aus der Option, leer = keine
+AGENTEN=$(jq -r '.coding_agents // [] | join(",")' "$OPTIONS")
+if [ -n "$AGENTEN" ]; then
+  export OPEN_TERMINAL_ENABLE_AGENTS=true OPEN_TERMINAL_AGENTS="$AGENTEN"
+  log "Coding-Agenten: $AGENTEN"
+else
+  export OPEN_TERMINAL_ENABLE_AGENTS=false
+  log "Coding-Agenten: aus"
+fi
 export OPEN_TERMINAL_API_KEY="$key"
 unset key SUPERVISOR_TOKEN HASSIO_TOKEN
 log "Starte Open Terminal $(python3 -c 'import importlib.metadata as m; print(m.version("open-terminal"))' 2>/dev/null || echo '?') auf Port 8000"

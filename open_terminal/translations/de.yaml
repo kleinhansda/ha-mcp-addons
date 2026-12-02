@@ -61,6 +61,12 @@ configuration:
     description: >-
       Höchstgröße von Home und Arbeitsbereich je Nicht-Administrator. Darüber nimmt das Terminal nach
       spätestens einer Minute keine neuen Dateien mehr an, bis Platz frei ist. 0 = unbegrenzt.
+  coding_agents:
+    name: Coding-Agenten
+    description: >-
+      Agenten, die Open WebUI im Terminal starten darf (eigene Chats mit Claude Code, Codex usw.; jeder
+      braucht ein eigenes Konto beim Anbieter). Leer = alle aus: Open Terminal prüft dann auch keine Modelle
+      mehr ab. Änderung wirkt nach einem Neustart.
   webdav:
     name: WebDAV (nur Administratoren)
     description: >-
