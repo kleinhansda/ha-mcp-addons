@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.24.0 (2026-12-02)
+
+- Dawarich 1.23.0 → 1.24.0, [Release-Notes](https://github.com/Freika/dawarich/releases/tag/1.24.0)
+- Vor dem Update ein Backup anlegen lassen: Datenbank-Migrationen lassen sich nicht rückgängig machen
+
 ## 1.23.0 (2026-11-15)
 
 - Erste Version im Repo: Dawarich 1.23.0 mit PostgreSQL 17/PostGIS, Redis und nginx für Ingress,

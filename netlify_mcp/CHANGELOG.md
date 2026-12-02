@@ -3,6 +3,10 @@
 Neue Versionen trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.3.6 (2026-12-02)
+
+- mcp-auth-proxy 2.11.0 → 2.11.1
+
 ## 1.3.5 (2026-11-19)
 
 - mcp-auth-proxy 2.10.6 → 2.11.0

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.13.5.2 (2026-12-02)
+
+- SearXNG (Web-Suche) auf Stand 2026-12-01 (vorher 2026-11-23), [Änderungen](https://github.com/searxng/searxng/compare/a7163d091037...21ec6283bd87)
+
 ## 0.13.5.1 (2026-12-02)
 
 - **Web-Suche: Wikipedia, Wikidata und OpenStreetMap wieder aktiv.** Seit dem SearXNG-Stand vom

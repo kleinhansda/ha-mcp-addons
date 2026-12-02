@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.18.9 (2026-12-02)
+
+- Open Terminal 0.17.22 → 0.18.9, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.18.9)
+
 ## 0.17.22.1 (2026-11-24)
 
 - **`werkzeug-pruefen` prüft mehr:** `class Valves` außerhalb von `class Tools` (Werkzeug lädt sonst

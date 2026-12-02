@@ -4,6 +4,10 @@ Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch e
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist. mailchimp-mcp und seine
 Abhängigkeiten sind in `requirements.txt` fest eingetragen und werden von Hand aktualisiert.
 
+## 1.2.4 (2026-12-02)
+
+- mcp-auth-proxy 2.11.0 → 2.11.1
+
 ## 1.2.3 (2026-11-19)
 
 - mcp-auth-proxy 2.10.6 → 2.11.0
