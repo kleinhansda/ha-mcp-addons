@@ -95,6 +95,9 @@ if [ "$(optb searxng)" = "True" ]; then
     export SEARXNG_SETTINGS_PATH=/etc/searxng/settings.yml
     SEARXNG_SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
     export SEARXNG_SECRET
+    # Wikipedia, Wikidata und OpenStreetMap verlangen eine Kontaktangabe (im User-Agent); ohne sie
+    # lädt SearXNG diese Engines nicht. Vorgabe: die Adresse dieser Open-WebUI-Instanz.
+    export SEARXNG_CONTACT_URL="${SEARXNG_CONTACT_URL:-$WEBUI_URL}"
     cd /opt/searxng/src || exit 1
     while true; do
       PYTHONPATH=/opt/searxng/src /opt/searxng/venv/bin/granian --interface wsgi \

@@ -50,7 +50,11 @@ searxng_ok() {
   for i in $(seq 1 24); do
     if out=$(docker exec owui-test curl -fsS 'http://127.0.0.1:8888/search?q=home+assistant&format=json' 2>/dev/null) \
        && jq -e '.query == "home assistant"' <<<"$out" >/dev/null; then
-      echo "SearXNG antwortet ($(jq '.results | length' <<<"$out") Treffer)"; return 0
+      echo "SearXNG antwortet ($(jq '.results | length' <<<"$out") Treffer)"
+      if docker logs owui-test 2>&1 | grep -q "requires general.contact_url"; then
+        echo "FEHLER: SearXNG ohne Kontaktangabe, Wikipedia/Wikidata/OpenStreetMap nicht geladen"; exit 1
+      fi
+      return 0
     fi
     sleep 5
   done
