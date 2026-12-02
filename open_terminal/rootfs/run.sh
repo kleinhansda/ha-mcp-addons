@@ -154,6 +154,15 @@ fi
 # WebDAV-Zugang (nur Mehrbenutzer mit Administratoren, sonst entfernt)
 /usr/local/bin/terminal-konten webdav
 
+# Coding-Agenten (Claude Code, Codex …): nur die aus der Option, leer = keine
+AGENTEN=$(jq -r '.coding_agents // [] | join(",")' "$OPTIONS")
+if [ -n "$AGENTEN" ]; then
+  export OPEN_TERMINAL_ENABLE_AGENTS=true OPEN_TERMINAL_AGENTS="$AGENTEN"
+  log "Coding-Agenten: $AGENTEN"
+else
+  export OPEN_TERMINAL_ENABLE_AGENTS=false
+  log "Coding-Agenten: aus"
+fi
 export OPEN_TERMINAL_API_KEY="$key"
 unset key SUPERVISOR_TOKEN HASSIO_TOKEN
 log "Starte Open Terminal $(python3 -c 'import importlib.metadata as m; print(m.version("open-terminal"))' 2>/dev/null || echo '?') auf Port 8000"

@@ -65,6 +65,10 @@ fail() { echo "FEHLER: $1"; docker logs ot-multi 2>&1 | tail -n 40; exit 1; }
 
 start
 docker logs ot-multi 2>&1 | grep "Mehrbenutzer: an" >/dev/null || fail "Mehrbenutzer nicht eingeschaltet"
+n=$(curl -fsS -G http://127.0.0.1:18001/agents --data-urlencode cwd=/data/home -H "Authorization: Bearer $KEY" \
+  -H "X-User-Id: $ADMIN" | jq '.agents | length') || fail "Liste der Coding-Agenten nicht abrufbar"
+[ "$n" = 0 ] || fail "Coding-Agenten trotz leerer Option angeboten ($n)"
+ok "Coding-Agenten aus (Option leer)"
 
 out=$(als "$ADMIN" 'whoami; cat /share/geheim/notiz.txt; echo x > /share/hannesbraeu/admin.txt && echo geschrieben; pwd') \
   || fail "Administrator: Befehl fehlgeschlagen: $out"

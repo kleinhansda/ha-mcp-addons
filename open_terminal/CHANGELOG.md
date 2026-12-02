@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.18.9.1 (2026-12-02)
+
+- **Neue Option „Coding-Agenten“, Vorgabe: aus.** Das Image von Open Terminal bringt Claude Code und
+  Codex mit; Open WebUI fragt sie bei jedem Öffnen ab und bietet sie an, auch Nicht-Administratoren
+  im Mehrbenutzer-Modus. Ohne Konto beim jeweiligen Anbieter funktionieren sie nicht. In der Option
+  die erlaubten Agenten eintragen, um sie wieder anzubieten.
+
 ## 0.18.9 (2026-12-02)
 
 - Open Terminal 0.17.22 → 0.18.9, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.18.9)

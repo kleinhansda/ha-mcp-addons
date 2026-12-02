@@ -1,5 +1,5 @@
 name: Open Terminal
-version: "0.18.9"
+version: "0.18.9.1"
 slug: open_terminal
 description: Open Terminal (Shell, Dateien und Werkzeuge für Modelle in Open WebUI) in einem eigenen Container
 url: https://github.com/kleinhansda/ha-addons/tree/main/open_terminal
@@ -37,6 +37,7 @@ options:
   admin_users: []
   family_dir: familie
   quota_gb: 10
+  coding_agents: []
   webdav:
     name: webdav
     url: ''
@@ -74,6 +75,8 @@ schema:
   - match(^[A-Za-z0-9-]{4,}$)?
   family_dir: match(^([^/\s.][^\s]*)?$)?
   quota_gb: int(0,)
+  coding_agents:
+  - list(claude-code|codex|opencode|gemini|qwen|goose|cline|cursor|copilot|grok|pi|hermes|antigravity)?
   webdav:
     name: match(^[a-z][a-z0-9_-]{0,30}$)?
     url: match(^(https?://\S+)?$)?

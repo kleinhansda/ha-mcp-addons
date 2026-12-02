@@ -59,6 +59,12 @@ configuration:
     description: >-
       Maximum size of home and workspace per non-administrator. Above it the terminal accepts no new files
       (within about a minute) until space is freed. 0 = unlimited.
+  coding_agents:
+    name: Coding agents
+    description: >-
+      Agents Open WebUI may start in the terminal (their own chats with Claude Code, Codex etc.; each
+      needs its own account with the provider). Empty = all off: Open Terminal then no longer probes their
+      models either. Takes effect after a restart.
   webdav:
     name: WebDAV (administrators only)
     description: >-
