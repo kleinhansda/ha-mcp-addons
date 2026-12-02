@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.13.5.1 (2026-12-02)
+
+- **Web-Suche: Wikipedia, Wikidata und OpenStreetMap wieder aktiv.** Seit dem SearXNG-Stand vom
+  23.11. laden diese Engines nur mit einer Kontaktangabe (`general.contact_url`), die SearXNG im
+  User-Agent mitschickt. Die App setzt dafür die Adresse dieser Instanz (`webui_url`).
+
 ## 0.13.5 (2026-12-02)
 
 - Open WebUI 0.13.4 → 0.13.5, [Release-Notes](https://github.com/open-webui/open-webui/releases/tag/v0.13.5)
