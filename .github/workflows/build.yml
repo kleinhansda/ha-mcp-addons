@@ -32,6 +32,8 @@ jobs:
         run: python3 .github/scripts/test_mcp_bridge.py common/mcp_bridge.py
       - name: Brücke (Rückfragen an den Client)
         run: python3 .github/scripts/test_mcp_bridge_rueckfrage.py common/mcp_bridge.py
+      - name: Brücke (Bestätigung vor Werkzeugen)
+        run: python3 .github/scripts/test_mcp_bridge_bestaetigung.py common/mcp_bridge.py
       - name: Open-WebUI-Werkzeug Unraid (Hintergrund-Jobs)
         run: |
           python3 -m pip install -q pydantic

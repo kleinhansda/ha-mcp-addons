@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.2 (2026-12-03)
+
+- Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
+  verlangen (genutzt von Google Workspace MCP für Gmail). Für diese App ändert sich nichts.
+
 ## 0.12.1 (2026-11-27)
 
 - **Verlauf bei Antworten:** `reply_mail` hängt die Message-ID der beantworteten Mail (`in_reply_to`) hinten

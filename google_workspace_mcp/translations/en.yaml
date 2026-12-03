@@ -31,8 +31,16 @@ configuration:
   gmail:
     name: Gmail
     description: >-
-      aus (off), lesen (search, read mail and attachments) or entwuerfe (additionally create drafts, no
-      sending).
+      aus (off), lesen (search, read mail and attachments), entwuerfe (additionally create drafts, no
+      sending) or senden (additionally send; via internal access only after confirmation, see Confirmation
+      before tools). Switching to senden needs a new sign-in.
+  rueckfrage_werkzeuge:
+    name: Confirmation before tools
+    description: >-
+      Comma-separated tool names. Before every call via internal access the app asks the client (tool,
+      recipients, subject) and runs it only after explicit confirmation; clients without elicitation get
+      "Nicht gesendet: nicht bestätigt". In Open WebUI the tool "Gmail senden approval" confirms only
+      after approval in the chat. Does not apply to public access. Empty = off.
   calendar:
     name: Calendar
     description: aus (off), lesen (read) or schreiben (create, change, delete events).

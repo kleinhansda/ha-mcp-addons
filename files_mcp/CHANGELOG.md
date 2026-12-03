@@ -3,6 +3,11 @@
 Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.2.2 (2026-12-03)
+
+- Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
+  verlangen (genutzt von Google Workspace MCP für Gmail). Für diese App ändert sich nichts.
+
 ## 1.2.1 (2026-12-02)
 
 - mcp-auth-proxy 2.11.0 → 2.11.1

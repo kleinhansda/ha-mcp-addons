@@ -32,6 +32,13 @@ Verhalten:
 - Falsch benannte Argumente: Fehlt ein Pflichtfeld und steht genau ein unbekanntes Feld da
   (z. B. "command" statt "id", "commands" statt "steps"), benennt die Brücke es um. Gilt auch
   für Objekte in Listen (Schritte eines Batches).
+- Bestätigung vor Werkzeugen (BRIDGE_CONFIRM_TOOLS="name,…", leer = aus): Vor einem tools/call auf
+  eines dieser Werkzeuge (auch über einen Alias) fragt die Brücke selbst per elicitation/create beim
+  Client nach und nennt Werkzeug, Empfänger (to, cc, bcc), Absender und Betreff. Weitergeleitet wird
+  nur bei action "accept" mit "bestaetigt": true. Kann der Client keine Rückfragen (Fähigkeit fehlt,
+  kein SSE, keine Sitzung) oder antwortet er nicht innerhalb von BRIDGE_CONFIRM_TIMEOUT Sekunden
+  (Standard 300), kommt ein Fehlerergebnis "Nicht gesendet: nicht bestätigt" und die App sieht den
+  Aufruf nie. Ein Modell kann so nichts senden, nur ein Client, der die Rückfrage bewusst bestätigt.
 - BRIDGE_ALIASES="alias=original,…": doppelte Werkzeuge ausblenden. Ein Alias verschwindet aus
   tools/list, wenn sein Original da ist; Aufrufe darauf funktionieren weiter. Spart Kontext und
   verhindert, dass ein Modell die Argumente der beiden Varianten verwechselt.
@@ -59,6 +66,9 @@ MAX_BODY = int(os.environ.get("BRIDGE_MAX_BODY", str(64 * 1024 * 1024)))
 PATH = "/mcp"
 ALIASE = dict(p.split("=", 1) for p in os.environ.pop("BRIDGE_ALIASES", "").replace(" ", "").split(",") if "=" in p)
 TOKEN = os.environ.pop("BRIDGE_TOKEN", "").strip()   # pop: nicht an die App vererben
+BESTAETIGEN = {w for w in os.environ.pop("BRIDGE_CONFIRM_TOOLS", "").replace(" ", "").split(",") if w}
+BESTAETIGEN_FRIST = float(os.environ.pop("BRIDGE_CONFIRM_TIMEOUT", "300") or 300)
+NICHT_BESTAETIGT = "Nicht gesendet: nicht bestätigt"
 
 
 def log(msg: str) -> None:
@@ -67,6 +77,44 @@ def log(msg: str) -> None:
 
 def fehler(rid, code: int, msg: str) -> dict:
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": code, "message": msg}}
+
+
+def braucht_bestaetigung(msg) -> str | None:
+    """Name des Werkzeugs, wenn dieser tools/call erst bestätigt werden muss, sonst None."""
+    if not BESTAETIGEN or not isinstance(msg, dict) or msg.get("method") != "tools/call":
+        return None
+    name = (msg.get("params") or {}).get("name") if isinstance(msg.get("params"), dict) else None
+    if not isinstance(name, str):
+        return None
+    return name if name in BESTAETIGEN or ALIASE.get(name) in BESTAETIGEN else None
+
+
+def bestaetigung_text(name: str, args) -> str:
+    """Text der Rückfrage: Werkzeug und die Angaben, die eine Person vor dem Senden sehen muss."""
+    args = args if isinstance(args, dict) else {}
+    zeilen = [f"{name} ausführen? Bitte bestätigen."]
+    for k, titel in (("from_email", "Von"), ("to", "An"), ("cc", "Cc"), ("bcc", "Bcc"), ("subject", "Betreff"),
+                     ("thread_id", "Antwort im Verlauf"), ("reply_all", "Allen antworten"),
+                     ("forward_message_id", "Weiterleiten")):
+        v = args.get(k)
+        if v in (None, "", [], False):
+            continue
+        if isinstance(v, list):
+            v = ", ".join(str(x) for x in v)
+        zeilen.append(f"{titel}: {str(v)[:500]}")
+    return "\n".join(zeilen)
+
+
+def nicht_bestaetigt(rid, grund: str) -> dict:
+    return {"jsonrpc": "2.0", "id": rid, "result": {
+        "content": [{"type": "text", "text": f"{NICHT_BESTAETIGT} ({grund}). Die App hat den Aufruf nicht erhalten."}],
+        "isError": True}}
+
+
+def bestaetigt(antwort) -> bool:
+    r = antwort.get("result") if isinstance(antwort, dict) else None
+    return (isinstance(r, dict) and r.get("action") == "accept" and isinstance(r.get("content"), dict)
+            and r["content"].get("bestaetigt") is True)
 
 
 def _typen(schema: dict) -> set[str]:
@@ -162,6 +210,7 @@ class App:
         self.sitzungen: OrderedDict[str, bool] = OrderedDict()
         self.kanaele: dict[int, dict] = {}
         self.weiter: dict[str, tuple] = {}
+        self.eigene: dict[str, dict] = {}   # Bestätigungsfragen der Brücke: ID -> {q, sitzung}
 
     def ensure(self) -> None:
         with self.start_lock:
@@ -232,6 +281,14 @@ class App:
     def rueckfrage_antwort(self, msg: dict, sitzung: str | None) -> None:
         """Antwort eines Clients (POST) auf eine weitergereichte Rückfrage an die App zurückgeben."""
         with self.pending_lock:
+            eigen = self.eigene.get(msg.get("id"))
+            if eigen is not None:
+                if eigen["sitzung"] != sitzung:
+                    log("Antwort auf Bestätigungsfrage aus anderer Sitzung verworfen")
+                    return
+                del self.eigene[msg["id"]]
+                eigen["q"].put(msg)
+                return
             eintrag = self.weiter.get(msg.get("id"))
             if eintrag is None:
                 return
@@ -269,6 +326,45 @@ class App:
                 self.pending.pop(intern, None)
             return fehler(msg["id"], -32603, f"Keine Antwort der App nach {TIMEOUT:.0f} s")
         return {**antwort, "id": msg["id"]}
+
+    def bestaetigung(self, msg: dict, sitzung: str, name: str):
+        """Eigene Rückfrage vor einem Werkzeug: liefert ("anfrage"|"keepalive", msg) und zum Schluss
+        ("ergebnis", True) oder ("ergebnis", Fehlerantwort)."""
+        bid = "bestaetigung-" + uuid.uuid4().hex
+        q: queue.Queue = queue.Queue()
+        with self.pending_lock:
+            self.eigene[bid] = {"q": q, "sitzung": sitzung}
+        frage = {"jsonrpc": "2.0", "id": bid, "method": "elicitation/create", "params": {
+            "message": bestaetigung_text(name, (msg.get("params") or {}).get("arguments")),
+            "requestedSchema": {"type": "object", "properties": {"bestaetigt": {
+                "type": "boolean", "title": "Bestätigt",
+                "description": f"true = {name} mit genau diesen Angaben ausführen"}},
+                "required": ["bestaetigt"]}}}
+        log(f"Bestätigung für {name} beim Client angefragt")
+        frist = time.monotonic() + BESTAETIGEN_FRIST
+        try:
+            yield "anfrage", frage
+            while True:
+                rest = frist - time.monotonic()
+                if rest <= 0:
+                    log(f"{name}: keine Bestätigung innerhalb von {BESTAETIGEN_FRIST:.0f} s, nicht ausgeführt")
+                    yield "ergebnis", nicht_bestaetigt(msg["id"], "keine Antwort auf die Rückfrage")
+                    return
+                try:
+                    antwort = q.get(timeout=min(15.0, rest))
+                except queue.Empty:
+                    yield "keepalive", None
+                    continue
+                if bestaetigt(antwort):
+                    log(f"{name}: bestätigt, wird ausgeführt")
+                    yield "ergebnis", True
+                else:
+                    log(f"{name}: nicht bestätigt, nicht ausgeführt")
+                    yield "ergebnis", nicht_bestaetigt(msg["id"], "Rückfrage abgelehnt")
+                return
+        finally:
+            with self.pending_lock:
+                self.eigene.pop(bid, None)
 
     def anfrage_strom(self, msg: dict, sitzung: str):
         """Wie anfrage, liefert aber auch Rückfragen der App: ("anfrage"|"antwort"|"keepalive", msg)."""
@@ -350,6 +446,11 @@ class App:
             if sitzung:
                 self.sitzung_merken(sitzung, msg)
             return self.initialisieren(msg)
+        name = braucht_bestaetigung(msg)
+        if name:
+            # Ohne Stream mit Rückfrage-Fähigkeit kann niemand bestätigen: nicht ausführen.
+            log(f"{name}: Client kann nicht bestätigen (keine Rückfragen über SSE), nicht ausgeführt")
+            return nicht_bestaetigt(msg["id"], "Client kann keine Rückfrage beantworten")
         msg, f = self.vorbereiten(msg)
         if f:
             return f
@@ -516,6 +617,10 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(antworten if batch else antworten[0], ensure_ascii=False).encode()
         self._antwort(200, body, "application/json", extra)
 
+    def _ereignis(self, m: dict) -> None:
+        self.wfile.write(b"event: message\ndata: " + json.dumps(m, ensure_ascii=False).encode() + b"\n\n")
+        self.wfile.flush()
+
     def _strom(self, msg: dict, sitzung: str) -> None:
         """tools/call als SSE-Stream: Rückfragen der App und am Ende die Antwort."""
         msg, f = self.app.vorbereiten(msg)
@@ -528,13 +633,30 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Connection", "close")
         self.end_headers()
+        name = braucht_bestaetigung(msg)
+        if name:
+            frage = self.app.bestaetigung(msg, sitzung, name)
+            try:
+                for art, m in frage:
+                    if art == "keepalive":
+                        self.wfile.write(b": keepalive\n\n")
+                    elif art == "anfrage":
+                        self._ereignis(m)
+                    elif m is not True:
+                        self._ereignis(m)
+                        return
+                    self.wfile.flush()
+            except OSError:
+                return  # Client hat getrennt: nichts ausführen
+            finally:
+                frage.close()
         strom = self.app.anfrage_strom(msg, sitzung)
         try:
             for art, m in strom:
                 if art == "keepalive":
                     self.wfile.write(b": keepalive\n\n")
                 else:
-                    self.wfile.write(b"event: message\ndata: " + json.dumps(m, ensure_ascii=False).encode() + b"\n\n")
+                    self._ereignis(m)
                 self.wfile.flush()
                 if art == "antwort":
                     break

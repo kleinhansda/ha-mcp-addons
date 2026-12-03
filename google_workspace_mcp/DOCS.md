@@ -10,7 +10,7 @@ mit OIDC-Login, intern über die Brücke mit Token.
 
 | Option | Werte | Google-Berechtigung |
 |---|---|---|
-| Gmail | `aus`, `lesen`, `entwuerfe` | `gmail.readonly`, bei Entwürfen zusätzlich `gmail.compose` – **Senden gibt es nicht** |
+| Gmail | `aus`, `lesen`, `entwuerfe`, `senden` | `gmail.readonly`; bei `entwuerfe` zusätzlich `gmail.compose`, `gmail.modify` und `gmail.labels` (workspace-mcp-Stufen bauen aufeinander auf); bei `senden` außerdem `gmail.send` (Senden nur nach Bestätigung, siehe unten) |
 | Kalender | `aus`, `lesen`, `schreiben` | `calendar.readonly` bzw. `calendar` |
 | Drive | `aus`, `lesen`, `schreiben` | `drive.readonly` bzw. `drive` |
 
@@ -18,6 +18,27 @@ Google erteilt genau diese Rechte, mehr kann die App nicht, auch wenn ein Modell
 **Werkzeugumfang** `core` reicht meist: mit Gmail lesen, Kalender und Drive schreiben sind es 15
 Werkzeuge (u. a. `search_gmail_messages`, `get_events`, `manage_event`, `search_drive_files`,
 `get_drive_file_content`, `create_drive_file`). `extended` hat 27.
+
+### Senden nur nach Bestätigung
+
+Mit Gmail `senden` kommt das Werkzeug `send_gmail_message` dazu. Damit ein Modell nicht von sich aus
+sendet, steht es in **Bestätigung vor Werkzeugen** (`rueckfrage_werkzeuge`, Standard
+`send_gmail_message`). Vor jedem Aufruf über den internen Zugang fragt die Brücke beim Client per
+Rückfrage (MCP elicitation) nach und nennt Werkzeug, Absender, Empfänger (An, Cc, Bcc) und Betreff.
+Weitergegeben wird der Aufruf nur, wenn der Client mit `bestaetigt: true` zustimmt. In allen anderen
+Fällen kommt „Nicht gesendet: nicht bestätigt“ zurück und workspace-mcp sieht den Aufruf nie:
+
+- der Client meldet beim Verbinden keine Rückfragen an (so ist es bei MCP-Servern in Open WebUI),
+- er lehnt ab oder antwortet nicht innerhalb von 5 Minuten,
+- er ruft ohne Stream (SSE) oder im Batch auf.
+
+In Open WebUI sendet deshalb nur das Werkzeug **Gmail senden approval**: Es bestätigt die Rückfrage
+erst, wenn du die gezeigte Mail im Chat freigegeben hast. Ruft ein Modell `send_gmail_message` direkt
+über den MCP-Server auf, wird nichts gesendet.
+
+Die Bestätigung gilt nur für den internen Zugang. Über die öffentliche URL (mcp-auth-proxy) fragt die
+App nicht nach; dort entscheidet der Client, ob er vor dem Senden fragt. Beim Start steht dazu ein
+Hinweis im Protokoll.
 
 Drive kann Dateien aus `/share` hochladen: `create_drive_file` mit `fileUrl` `file:///share/…`
 (nur aus den Ordnern unter „Erlaubte Ordner zum Hochladen“). Heruntergeladenes landet in
@@ -67,7 +88,7 @@ Oben links in der Console muss jeweils das neue Projekt ausgewählt sein.
    URL `http://be60cb4b-google-workspace-mcp:9080/mcp`, Authentifizierung **Bearer** mit dem
    `internal_token`.
 
-Ändern sich die Rechte (z. B. Gmail von `lesen` auf `entwuerfe`), erscheint beim Start ein neuer
+Ändern sich die Rechte (z. B. Gmail von `lesen` auf `entwuerfe` oder von `entwuerfe` auf `senden`), erscheint beim Start ein neuer
 Link; Schritte 3–5 wiederholen. Die Anmeldung liegt in `/data/google-auth` der App (mit
 Refresh-Token, nicht in `/share`). Entziehen: [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 
@@ -79,6 +100,7 @@ Refresh-Token, nicht in `/share`). Entziehen: [myaccount.google.com/permissions]
 | `oauth_client_id`, `oauth_client_secret` | Desktop-Client aus der Cloud Console |
 | `auth_response` | Adresse nach der Zustimmung, nur für die Anmeldung |
 | `gmail`, `calendar`, `drive` | Rechte je Dienst, siehe oben |
+| `rueckfrage_werkzeuge` | Werkzeuge, die erst nach Bestätigung des Clients laufen (kommagetrennt, leer = aus), siehe „Senden nur nach Bestätigung“ |
 | `tool_tier` | `core`, `extended`, `complete` |
 | `upload_dirs` | Ordner, aus denen Drive hochladen darf (`:` trennt) |
 | `download_dir` | Ablage für Downloads |

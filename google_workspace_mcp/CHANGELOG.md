@@ -4,6 +4,19 @@ Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch e
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist. workspace-mcp und seine
 Abhängigkeiten sind in `requirements.txt` fest eingetragen und werden von Hand aktualisiert.
 
+## 1.0.7 (2026-12-03)
+
+- **Gmail senden, nur nach Bestätigung.** Neue Stufe `senden` der Option `gmail` (workspace-mcp
+  `gmail:send`, Werkzeug `send_gmail_message`). Wechsel auf `senden` braucht eine neue Anmeldung, weil der
+  Zugriff `gmail.send` dazukommt.
+- **Neue Option „Bestätigung vor Werkzeugen“** (`rueckfrage_werkzeuge`, Standard `send_gmail_message`).
+  Vor jedem Aufruf über den internen Zugang fragt die Brücke per Rückfrage (elicitation) beim Client nach
+  und nennt Werkzeug, Absender, Empfänger (An, Cc, Bcc) und Betreff. Ausgeführt wird nur, wenn der Client
+  ausdrücklich bestätigt. Clients ohne Rückfragen, ohne Antwort innerhalb von 5 Minuten oder mit Ablehnung
+  bekommen „Nicht gesendet: nicht bestätigt“, workspace-mcp sieht den Aufruf dann nie. Ein Modell, das
+  das Werkzeug direkt aufruft, sendet so nichts; in Open WebUI bestätigt nur „Gmail senden approval“
+  nach Freigabe im Chat. Gilt nicht für den öffentlichen Zugang (Hinweis im Protokoll).
+
 ## 1.0.6 (2026-12-02)
 
 - mcp-auth-proxy 2.11.0 → 2.11.1

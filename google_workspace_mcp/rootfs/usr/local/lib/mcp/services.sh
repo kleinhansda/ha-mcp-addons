@@ -9,7 +9,7 @@ GWS_PY=/opt/venv/bin/python
 # Rechte aus den Optionen in die Syntax von workspace-mcp (--permissions) übersetzen.
 gws_permissions() {
   local p=()
-  case "$1" in lesen) p+=(gmail:readonly) ;; entwuerfe) p+=(gmail:drafts) ;; esac
+  case "$1" in lesen) p+=(gmail:readonly) ;; entwuerfe) p+=(gmail:drafts) ;; senden) p+=(gmail:send) ;; esac
   case "$2" in lesen) p+=(calendar:readonly) ;; schreiben) p+=(calendar:full) ;; esac
   case "$3" in lesen) p+=(drive:readonly) ;; schreiben) p+=(drive:full) ;; esac
   echo "${p[*]}"
