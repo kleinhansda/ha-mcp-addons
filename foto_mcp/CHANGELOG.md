@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.4.7 (2026-12-03)
+
+- Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
+  verlangen (genutzt von Google Workspace MCP für Gmail). Für diese App ändert sich nichts.
+
 ## 1.4.6 (2026-12-02)
 
 - mcp-auth-proxy 2.11.0 → 2.11.1

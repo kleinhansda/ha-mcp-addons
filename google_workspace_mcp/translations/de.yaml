@@ -33,8 +33,17 @@ configuration:
   gmail:
     name: Gmail
     description: >-
-      aus, lesen (suchen, Mails und Anhänge lesen) oder entwuerfe (zusätzlich Entwürfe anlegen, nicht
-      senden).
+      aus, lesen (suchen, Mails und Anhänge lesen), entwuerfe (zusätzlich Entwürfe anlegen, nicht senden)
+      oder senden (zusätzlich senden; über den internen Zugang erst nach Bestätigung, siehe Bestätigung
+      vor Werkzeugen). Wechsel auf senden braucht eine neue Anmeldung.
+  rueckfrage_werkzeuge:
+    name: Bestätigung vor Werkzeugen
+    description: >-
+      Kommagetrennte Werkzeugnamen. Vor jedem Aufruf über den internen Zugang fragt die App beim Client
+      nach (Werkzeug, Empfänger, Betreff) und führt ihn nur nach ausdrücklicher Bestätigung aus; Clients
+      ohne Rückfragen bekommen „Nicht gesendet: nicht bestätigt“. In Open WebUI bestätigt das Werkzeug
+      „Gmail senden approval“ erst nach Freigabe im Chat. Gilt nicht für den öffentlichen Zugang. Leer
+      = aus.
   calendar:
     name: Kalender
     description: aus, lesen oder schreiben (Termine anlegen, ändern, löschen).

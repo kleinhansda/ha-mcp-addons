@@ -49,13 +49,36 @@ entries:
       unreachable page (http://localhost/?state=…&code=…) here and restart the app. Clear it afterwards.
 - key: gmail
   default: lesen
-  schema: list(aus|lesen|entwuerfe)
+  schema: list(aus|lesen|entwuerfe|senden)
   de:
     name: Gmail
-    description: aus, lesen (suchen, Mails und Anhänge lesen) oder entwuerfe (zusätzlich Entwürfe anlegen, nicht senden).
+    description: >-
+      aus, lesen (suchen, Mails und Anhänge lesen), entwuerfe (zusätzlich Entwürfe anlegen, nicht senden) oder
+      senden (zusätzlich senden; über den internen Zugang erst nach Bestätigung, siehe Bestätigung vor Werkzeugen).
+      Wechsel auf senden braucht eine neue Anmeldung.
   en:
     name: Gmail
-    description: aus (off), lesen (search, read mail and attachments) or entwuerfe (additionally create drafts, no sending).
+    description: >-
+      aus (off), lesen (search, read mail and attachments), entwuerfe (additionally create drafts, no sending) or
+      senden (additionally send; via internal access only after confirmation, see Confirmation before tools).
+      Switching to senden needs a new sign-in.
+- key: rueckfrage_werkzeuge
+  default: send_gmail_message
+  schema: "match(^([A-Za-z0-9_.-]+( ?, ?[A-Za-z0-9_.-]+)*)?$)?"
+  de:
+    name: Bestätigung vor Werkzeugen
+    description: >-
+      Kommagetrennte Werkzeugnamen. Vor jedem Aufruf über den internen Zugang fragt die App beim Client nach
+      (Werkzeug, Empfänger, Betreff) und führt ihn nur nach ausdrücklicher Bestätigung aus; Clients ohne
+      Rückfragen bekommen „Nicht gesendet: nicht bestätigt“. In Open WebUI bestätigt das Werkzeug
+      „Gmail senden approval“ erst nach Freigabe im Chat. Gilt nicht für den öffentlichen Zugang. Leer = aus.
+  en:
+    name: Confirmation before tools
+    description: >-
+      Comma-separated tool names. Before every call via internal access the app asks the client (tool,
+      recipients, subject) and runs it only after explicit confirmation; clients without elicitation get
+      "Nicht gesendet: nicht bestätigt". In Open WebUI the tool "Gmail senden approval" confirms only after
+      approval in the chat. Does not apply to public access. Empty = off.
 - key: calendar
   default: lesen
   schema: list(aus|lesen|schreiben)

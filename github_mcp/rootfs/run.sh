@@ -40,6 +40,9 @@ INTERN="$(opt internal_access)"
 # Token für den internen Zugriff: nur die Brücke liest es (und gibt es nicht an die App weiter).
 BRIDGE_TOKEN="$(opt internal_token)"
 export BRIDGE_TOKEN
+# Werkzeuge, die die Brücke erst nach Bestätigung durch den Client ausführt (nur interner Zugang).
+BRIDGE_CONFIRM_TOOLS="$(opt rueckfrage_werkzeuge)"
+export BRIDGE_CONFIRM_TOOLS
 
 # Öffentliche URLs je Dienst. OIDC ist nur für den öffentlichen Zugang Pflicht.
 declare -A URLS=()
@@ -97,6 +100,9 @@ oeffentlicher_dienst() {
 
   service_cmd "$svc"
   log "$svc: öffentlich auf Port $port für $url (mit Login)"
+  if [ -n "$BRIDGE_CONFIRM_TOOLS" ]; then
+    log "Achtung: Die Bestätigung vor $BRIDGE_CONFIRM_TOOLS gilt nur für den internen Zugang, nicht für $url"
+  fi
   neustarten "$svc" mcp-auth-proxy \
     --listen ":$port" \
     --external-url "$url" \
@@ -104,6 +110,7 @@ oeffentlicher_dienst() {
     --data-path "$data" \
     --oidc-provider-name "$PROVIDER" \
     -- env -u OIDC_CLIENT_SECRET -u OIDC_CLIENT_ID -u OIDC_CONFIGURATION_URL -u OIDC_ALLOWED_USERS -u BRIDGE_TOKEN \
+    -u BRIDGE_CONFIRM_TOOLS \
     "${CMD[@]}"
 }
 

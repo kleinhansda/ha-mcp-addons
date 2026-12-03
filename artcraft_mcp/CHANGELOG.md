@@ -3,6 +3,11 @@
 Neue Versionen der Apps trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.6.11 (2026-12-03)
+
+- Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
+  verlangen (genutzt von Google Workspace MCP für Gmail). Für diese App ändert sich nichts.
+
 ## 1.6.10 (2026-12-03)
 
 - PdfCraft 0.23.1 → 0.23.2
