@@ -20,6 +20,7 @@ Der Server (`common/files_mcp.py`) ist ein eigenes kleines Python-Programm. Er w
 | `file_search` | Inhaltssuche (Begriff oder regulärer Ausdruck), Treffer als `Datei:Zeile` |
 | `file_move` | verschieben, umbenennen, kopieren (`copy: true`) |
 | `file_trash` | statt Löschen: nach `.trash/<Zeitstempel>/` unter der Wurzel |
+| `file_restore` | Papierkorb auflisten (ohne `path`) oder einen Eintrag an den alten Ort zurückholen, nie über Vorhandenes |
 | `file_get` | Binärdatei holen, große Dateien in Teilen (`offset`/`length`) |
 | `file_put` | Binärdatei ablegen (base64), große in Teilen (`append: true`) |
 | `file_preview` | Bild oder PDF-Seite verkleinert als Bild, zum Ansehen durch Vision-Modelle |
@@ -44,8 +45,13 @@ Mit **Nur lesen** bietet der Server die schreibenden Werkzeuge gar nicht erst an
 - **Wurzel:** Alles ist relativ zu `root`. `..` und Symlinks nach draußen werden abgewiesen.
 - **Geschützte Namen** (Standard `.obsidian,.stfolder,.stversions,.git`): In solchen Ordnern
   wird auf keiner Ebene geschrieben, verschoben oder gelöscht, und sie werden nicht durchsucht.
-- **Kein endgültiges Löschen.** `file_trash` verschiebt nach `.trash/`. Leeren von Hand, oder
-  über die Aufräum-Automation, wenn `.trash/` in deren Ordner liegt.
+- **Kein endgültiges Löschen.** `file_trash` verschiebt nach `.trash/<Zeitstempel>/`, je Aufruf
+  ein eigener Ordner. `file_restore` holt einen Eintrag zurück; gibt es am alten Ort schon etwas,
+  bricht es ab (oder legt mit `destination` woanders ab). Leeren von Hand, oder über die
+  Aufräum-Automation, wenn `.trash/` in deren Ordner liegt.
+- **Ordner direkt unter `/share`** (die Ordner der Apps, etwa `openwebui` oder `paperless`) werden
+  bei der Wurzel `/share` nicht als Ganzes verschoben oder in den Papierkorb gelegt, nur ihr Inhalt.
+  Kopieren geht weiterhin.
 - **Atomar:** Geschrieben wird erst in eine temporäre Datei, dann umbenannt. Bei geänderten
   Dateien bleiben Besitzer und Rechte erhalten, neue Dateien bekommen den Besitzer des Ordners.
 - **Überschreiben** nur ausdrücklich (`overwrite: true` bzw. `mode: overwrite`).

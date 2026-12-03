@@ -85,7 +85,7 @@ class Basis(unittest.TestCase):
 class Lesen(Basis):
     def test_tools_vollstaendig(self):
         namen = [t["name"] for t in self.s.rpc("tools/list")["result"]["tools"]]
-        self.assertEqual(len(namen), 11)
+        self.assertEqual(len(namen), 12)
 
     def test_list_pattern_und_mtime(self):
         text, _ = self.s.ok("files_list", recursive=True, pattern="*.csv")
@@ -229,6 +229,55 @@ class Schreiben(Basis):
         text, _ = self.s.ok("files_list")
         self.assertNotIn(".trash", text)
 
+    def test_restore(self):
+        self.s.ok("file_trash", path="sub/daten.csv")
+        self.s.ok("file_trash", path="notiz.md")  # gleiche Sekunde: eigener Ordner je Aufruf
+        self.assertEqual(len(list((self.root / ".trash").iterdir())), 2)
+        text, _ = self.s.ok("file_restore")
+        self.assertIn("← sub/daten.csv", text)
+        self.assertIn("← notiz.md", text)
+        self.assertLess(text.index("← notiz.md"), text.index("← sub/daten.csv"))  # neueste zuerst
+        # über den ursprünglichen Pfad zurück; leerer Ordner im Papierkorb verschwindet
+        self.s.ok("file_restore", path="sub/daten.csv")
+        self.assertIn("x;1", (self.root / "sub/daten.csv").read_text())
+        self.assertEqual(len(list((self.root / ".trash").iterdir())), 1)
+        # über den Pfad aus der Liste; Ordner werden neu angelegt
+        eintrag = next(z.split("  ")[0] for z in self.s.ok("file_restore")[0].splitlines() if z.endswith("← notiz.md"))
+        (self.root / "notiz.md").write_text("neu")
+        text, err, _ = self.s.call("file_restore", path=eintrag)
+        self.assertTrue(err)
+        self.assertIn("gibt es schon", text)
+        self.assertEqual((self.root / "notiz.md").read_text(), "neu")  # nichts überschrieben
+        self.s.ok("file_restore", path=eintrag, destination="alt/notiz.md")
+        self.assertIn("Zeile eins", (self.root / "alt/notiz.md").read_text())
+        self.assertEqual(self.s.ok("file_restore")[0], "Papierkorb ist leer")
+        _, err, _ = self.s.call("file_restore", path="sub/daten.csv")
+        self.assertTrue(err)
+
+    def test_restore_alter_eintrag_und_ausbruch(self):
+        # Eintrag ohne .herkunft (vor file_restore angelegt): ganzer Ordner openwebui samt inbox
+        alt = self.root / ".trash/2026-12-03_171053/openwebui/inbox"
+        alt.mkdir(parents=True)
+        (alt / ".index.json").write_text("{}")
+        (alt / "a.png").write_bytes(b"x")
+        text, _ = self.s.ok("file_restore")
+        self.assertIn(".trash/2026-12-03_171053/openwebui/inbox  ← openwebui/inbox", text)
+        for pfad in (".trash/2026-12-03_171053/../../notiz.md", ".trash/2026-12-03_171053", "../draussen.txt"):
+            _, err, _ = self.s.call("file_restore", path=pfad)
+            self.assertTrue(err, pfad)
+        _, err, _ = self.s.call("file_restore", path=".trash/2026-12-03_171053/openwebui", destination=".trash/x")
+        self.assertTrue(err)
+        self.s.ok("file_restore", path=".trash/2026-12-03_171053/openwebui")
+        self.assertEqual((self.root / "openwebui/inbox/.index.json").read_text(), "{}")
+        self.assertFalse((self.root / ".trash/2026-12-03_171053").exists())
+
+    def test_trash_im_papierkorb_verweist_auf_restore(self):
+        self.s.ok("file_trash", path="notiz.md")
+        eintrag = self.s.ok("file_restore")[0].splitlines()[1].split("  ")[0]
+        text, err, _ = self.s.call("file_trash", path=eintrag)
+        self.assertTrue(err)
+        self.assertIn("file_restore", text)
+
     def test_put_teile(self):
         daten = os.urandom(3000)
         self.s.ok("file_put", path="x.bin", content_base64=base64.b64encode(daten[:1000]).decode())
@@ -236,6 +285,22 @@ class Schreiben(Basis):
         self.assertEqual((self.root / "x.bin").read_bytes(), daten)
         _, err, _ = self.s.call("file_put", path="x.bin", content_base64="AA==")
         self.assertTrue(err)
+
+
+class ObersteEbene(Basis):
+    env = {"FILES_TOP_LOCKED": "true"}
+
+    def test_app_ordner_bleiben(self):
+        for name, args in (("file_trash", {"path": "sub"}), ("file_move", {"source": "sub", "destination": "anders"})):
+            text, err, _ = self.s.call(name, **args)
+            self.assertTrue(err, name)
+            self.assertIn("direkt unter der Wurzel", text)
+        self.assertTrue((self.root / "sub/daten.csv").exists())
+        self.s.ok("file_move", source="sub", destination="kopie", copy=True)  # kopieren geht
+        self.s.ok("file_trash", path="sub/daten.csv")  # Inhalt geht
+        self.s.ok("file_trash", path="notiz.md")  # Dateien direkt unter der Wurzel auch
+        self.s.ok("file_restore", path="sub/daten.csv")
+        self.assertTrue((self.root / "sub/daten.csv").exists())
 
 
 class NurLesen(Basis):

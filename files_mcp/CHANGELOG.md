@@ -3,6 +3,17 @@
 Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.2.3 (2026-12-03)
+
+- **Neu: `file_restore`.** Ohne `path` listet es den Papierkorb (neueste zuerst), mit `path` holt es
+  einen Eintrag an den alten Ort zurück. Überschreibt nie; mit `destination` geht es auch woanders hin.
+  Bisher gab es kein Werkzeug dafür, und ein Modell hat beim Versuch, eine Datei zurückzuholen, mit
+  `file_trash` weitere Ordner in den Papierkorb gelegt.
+- `file_trash` legt je Aufruf einen eigenen Ordner an und merkt sich den ursprünglichen Pfad. Auf
+  einen Pfad im Papierkorb angewandt, verweist die Fehlermeldung jetzt auf `file_restore`.
+- Bei der Wurzel `/share` werden die Ordner der Apps direkt darunter nicht mehr als Ganzes verschoben
+  oder in den Papierkorb gelegt (`file_move` ohne `copy`, `file_trash`); ihr Inhalt schon.
+
 ## 1.2.2 (2026-12-03)
 
 - Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
