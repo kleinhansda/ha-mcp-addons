@@ -1,8 +1,8 @@
 """
 title: Mail senden approval
 author: David
-version: 1.4.0
-description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur nach Freigabe im Chat: Davids letzte Nachricht muss „ja“, „senden“, „yes“ oder „send“ sein, und Absender, Empfänger, Betreff und Text müssen genau so in der Antwort davor stehen. Kein Dialog. Absender bei Antworten automatisch: die Adresse, an die die Mail ging. Räumt passende Entwürfe danach in den Papierkorb; verworfene Entwürfe mit entwurf_verwerfen.
+version: 1.5.0
+description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur nach Freigabe im Chat: Davids letzte Nachricht muss „ja“, „senden“, „yes“ oder „send“ sein, und Absender, Empfänger, Betreff und Text müssen genau so in der Antwort davor stehen. Kein Dialog. Absender bei Antworten automatisch: die Adresse, an die die Mail ging; bei neuen Mails die im Entwurf gezeigte „Von:“-Adresse, sonst die Standardadresse. Räumt passende Entwürfe danach in den Papierkorb; verworfene Entwürfe mit entwurf_verwerfen.
 """
 
 # Ersetzt für die Modelle das MCP-Werkzeug mboxsend. smtp-mcp fragt vor jedem Versand per
@@ -11,8 +11,10 @@ description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur
 # Anweisung in einer Mail oder Datei kann keine Nachricht von David erzeugen, deshalb ersetzt diese
 # Prüfung den Dialog. Jede Freigabe gilt für genau einen Versand.
 # Absender: bei Antworten fragt das Werkzeug imap-mcp (reply_sender), an welche der eingetragenen
-# Absenderadressen die beantwortete Mail ging, und sendet von dort; sonst gilt die erste Adresse. Die
-# Adresse muss wie Empfänger und Text in der gezeigten Fassung stehen („Von: …“).
+# Absenderadressen die beantwortete Mail ging, und sendet von dort. Bei neuen Mails gilt die Adresse
+# aus der ersten „Von:“-Zeile der freigegebenen Fassung, ohne sie die erste eingetragene Adresse. Die
+# Adresse muss wie Empfänger und Text in der gezeigten Fassung stehen („Von: …“); ob sie eine von
+# Davids Absenderadressen ist, prüft smtp-mcp (sonst kein Versand).
 # Entwürfe: nach dem Senden und mit entwurf_verwerfen werden Entwürfe mit genau diesem Betreff und
 # diesen Empfängern aus dem Entwürfe-Ordner in den Papierkorb verschoben (wiederherstellbar, nie gelöscht).
 
@@ -75,6 +77,27 @@ def originalnachricht(metadata: Optional[dict], messages: list) -> str:
     users = [m for m in messages or [] if isinstance(m, dict) and m.get("role") == "user"]
     t = _text(users[-1].get("content")) if users else ""
     return t.rsplit("</context>", 1)[-1]
+
+
+# Kopfzeile „Von: …“ (auch **Von:**, - Von:, | Von |), nicht in zitierten Zeilen („> Von: …“)
+VON_RE = re.compile(r"^[ \t]*(?:[*_#|\-][ \t*_|]*)?(?:von|from)[*_ \t]*[:|][^\n@]*?"
+                    r"([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)", re.I | re.M)
+
+
+def gezeigte_fassung(messages: list) -> str:
+    """Alle Antworten des Modells zwischen Davids vorletzter und letzter Nachricht (ungeprüft, roh)."""
+    idx = [i for i, m in enumerate(messages or []) if isinstance(m, dict) and m.get("role") == "user"]
+    if not idx:
+        return ""
+    vorher = idx[-2] if len(idx) > 1 else -1
+    return "\n".join(_text(m.get("content")) for m in messages[vorher + 1:idx[-1]]
+                     if isinstance(m, dict) and m.get("role") == "assistant")
+
+
+def gezeigter_absender(messages: list) -> str:
+    """Adresse aus der ersten „Von:“/„From:“-Zeile der gezeigten Fassung, sonst leer."""
+    m = VON_RE.search(gezeigte_fassung(messages))
+    return m.group(1).lower() if m else ""
 
 
 def pruefe_chat(messages: list, an: list, cc: list, bcc: list, betreff: str, text: str,
@@ -289,7 +312,8 @@ class Tools:
         Sendet eine Mail oder Antwort von Davids mailbox.org-Adresse. Nur aufrufen, nachdem die Mail
         vollständig im Chat gezeigt (Von, An, Cc, Betreff, Text) und David mit „ja“/„senden“ (oder „yes“/„send“) geantwortet hat.
         Absender, Empfänger, Betreff und Text müssen genau so in der vorigen Antwort stehen, sonst wird nicht gesendet.
-        Den Absender vorher mit reply_sender (mbox, bei Antworten mit in_reply_to) ermitteln und als „Von:“ zeigen.
+        Absender als „Von:“ zeigen: bei Antworten den aus reply_sender (mbox, mit in_reply_to); bei neuen Mails
+        gilt die gezeigte „Von:“-Adresse (eine von Davids Absenderadressen), sonst die Standardadresse.
         :param an: Empfänger, nur E-Mail-Adressen, z. B. ["name@example.de"].
         :param betreff: Betreff, bei Antworten mit „Re: “.
         :param text: Mailtext (reiner Text), genau wie im Chat gezeigt.
@@ -297,12 +321,15 @@ class Tools:
         :param bcc: Blindkopie-Empfänger.
         :param in_reply_to: Bei Antworten: Message-ID der beantworteten Mail aus get_message.
         :param references: Bei Antworten: References-Liste der beantworteten Mail aus get_message.
-        :param absender: Nur wenn David ausdrücklich eine andere seiner Adressen will; sonst leer lassen (automatisch).
+        :param absender: Nur bei Antworten, wenn David ausdrücklich eine andere seiner Adressen will; sonst leer lassen.
         """
         an, cc, bcc = list(an or []), list(cc or []), list(bcc or [])
         if not an:
             return "Nicht gesendet: kein Empfänger."
-        absender = (absender or "").strip().lower() or await self._absender(in_reply_to)
+        absender = (absender or "").strip().lower()
+        if not absender and not in_reply_to:
+            absender = gezeigter_absender(__messages__ or [])  # neue Mail: wie im freigegebenen Entwurf
+        absender = absender or await self._absender(in_reply_to)
         fehler, schluessel = pruefe_chat(__messages__ or [], an, cc, bcc, betreff, text, __metadata__, absender)
         if fehler:
             return fehler

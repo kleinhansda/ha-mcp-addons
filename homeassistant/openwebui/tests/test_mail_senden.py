@@ -44,7 +44,13 @@ for line in sys.stdin:
     elif m["method"] == "tools/list":
         out({"jsonrpc": "2.0", "id": m["id"], "result": {"tools": []}})
     else:
-        args = m["params"]["arguments"]; n += 1; eid = f"e{n}"
+        args = m["params"]["arguments"]
+        if args.get("from") and args["from"] not in ("mail@ddsk.cloud", "dk@mailbox.org", "chef@firma.de"):
+            # wie smtp-mcp: nur eingetragene Absender, sonst Fehler ohne Rückfrage
+            out({"jsonrpc": "2.0", "id": m["id"], "result": {"isError": True, "content": [{"type": "text",
+                 "text": "smtp-mcp: " + args["from"] + " is not one of the configured sender addresses"}]}})
+            continue
+        n += 1; eid = f"e{n}"
         offen[eid] = (m["id"], dict(args, _tool=m["params"]["name"]))
         out({"jsonrpc": "2.0", "id": eid, "method": "elicitation/create", "params": {
             "message": "send a reply\n\nValues below:\n  To 1/1: " + ", ".join(args["to"]) + "\n  Subject: " + args.get("subject", ""),
@@ -174,6 +180,18 @@ async def main(port, iport):
                             __messages__=verlauf("senden", gezeigt_dk), __metadata__={"chat_id": "c2"})
     check(r.startswith("Gesendet von dk@mailbox.org") and "Kein passender Entwurf" in r,
           "Antwort von der Adresse, an die die Mail ging: " + r)
+    # Neue Mail: Absender aus der gezeigten „Von:“-Zeile statt der Standardadresse
+    neu = dict(an=["x@neu.de"], betreff="Anfrage", text=TEXT)
+    gezeigt_neu = ("**Von:** [dk@mailbox.org](mailto:dk@mailbox.org)\n**An:** x@neu.de\n**Betreff:** Anfrage\n\n" + TEXT +
+                   "\n\n> Von: alt@example.de\n\nSenden?")
+    r = await t.mail_senden(**neu, __messages__=verlauf("ja", gezeigt_neu), __metadata__={"chat_id": "c10"})
+    check(r.startswith("Gesendet von dk@mailbox.org an x@neu.de"), "neue Mail: Absender aus der gezeigten Von-Zeile: " + r)
+    r = await t.mail_senden(**neu, __messages__=verlauf("ja", gezeigt_neu.replace("[dk@mailbox.org](mailto:dk@mailbox.org)", "fremd@example.de")),
+                            __metadata__={"chat_id": "c11"})
+    check(not r.startswith("Gesendet"), "neue Mail mit fremder Von-Adresse: smtp-mcp lehnt ab: " + r)
+    r = await t.mail_senden(**neu, __messages__=verlauf("ja", gezeigt_neu.split("\n", 1)[1]), __metadata__={"chat_id": "c12"})
+    check(r.startswith("Nicht gesendet") and "Absender mail@ddsk.cloud" in r,
+          "neue Mail ohne Von-Zeile: Standardadresse muss gezeigt sein, zitierte Von-Zeile zählt nicht: " + r)
     r = await t.mail_senden(**kw, absender="Chef@Firma.de", __messages__=verlauf("ja"), __metadata__={"chat_id": "c8"})
     check(r.startswith("Nicht gesendet") and "chef@firma.de" in r, "ausdrücklicher Absender muss gezeigt sein: " + r)
     r = await t.mail_senden(**kw, in_reply_to="<altapp@x.de>", __messages__=verlauf("ja", GEZEIGT.replace("**Von:** mail@ddsk.cloud\n", "")),
@@ -243,13 +261,14 @@ def run():
             log = proc.communicate(timeout=5)[1]
             ilog = iproc.communicate(timeout=5)[1]
     gesendet = [json.loads(z)["gesendet"] for z in log.splitlines() if z.startswith('{"gesendet"')]
-    check(len(gesendet) == 5, f"genau fünf Mails beim Server angekommen ({len(gesendet)})")
+    check(len(gesendet) == 6, f"genau sechs Mails beim Server angekommen ({len(gesendet)})")
     check(gesendet[0]["_tool"] == "send_mail" and gesendet[0]["body"] == TEXT and gesendet[0]["from"] == "mail@ddsk.cloud",
           "send_mail mit unverändertem Text und Standard-Absender")
     check(gesendet[1]["_tool"] == "reply_mail" and gesendet[1]["in_reply_to"] == "<abc@uni.de>"
           and gesendet[1]["subject"] == "Re: manuscript" and gesendet[1]["from"] == "dk@mailbox.org",
           "reply_mail mit in_reply_to, Betreff und passendem Absender")
-    check("from" not in gesendet[2], "ältere App: ohne from")
+    check(gesendet[2]["_tool"] == "send_mail" and gesendet[2]["from"] == "dk@mailbox.org", "neue Mail: from aus der Von-Zeile")
+    check("from" not in gesendet[3], "ältere App: ohne from")
     verschoben = [json.loads(z)["verschoben"] for z in ilog.splitlines() if z.startswith('{"verschoben"')]
     check([v["uids"] for v in verschoben] == [[11], [15]], f"genau die Entwürfe 11 und 15 verschoben ({verschoben})")
     check(all(v["mailbox"] == "Entwürfe" and v["destination"] == "Papierkorb" for v in verschoben),
