@@ -11,6 +11,8 @@ Umgebung:
   FILES_PROTECTED=a,b       Ordner-/Dateinamen, in denen nicht geschrieben wird
                             (Standard: .obsidian,.stfolder,.stversions,.git)
   FILES_MAX_BYTES=n         Grenze je Übertragung (Standard 10 MB)
+  FILES_TOP_LOCKED=true     Ordner direkt unter der Wurzel nicht verschieben oder in den Papierkorb
+                            legen (Standard: nur bei der Wurzel /share, dort sind es App-Ordner)
 
 Der Kern nutzt nur die Standardbibliothek. Optional, wenn installiert:
 Pillow (Bild-Metadaten, Vorschau), pypdf (PDF-Metadaten), mutagen (Audio/Video),
@@ -20,7 +22,8 @@ Sicherheit:
 - Pfade relativ zur Wurzel, nach realpath geprüft (kein "..", keine Symlinks nach draußen).
 - Geschrieben wird atomar (temporäre Datei, dann Umbenennen); Besitzer und Rechte einer
   geänderten Datei bleiben erhalten, neue Dateien bekommen den Besitzer des Ordners.
-- Kein endgültiges Löschen: file_trash verschiebt nach .trash/ unter der Wurzel.
+- Kein endgültiges Löschen: file_trash verschiebt nach .trash/<zeitstempel>/ unter der Wurzel,
+  file_restore holt es an den alten Ort zurück (nie über Vorhandenes).
 """
 from __future__ import annotations
 
@@ -55,12 +58,14 @@ PROTECTED = {
     if s.strip()
 }
 TRASH = ".trash"
+HERKUNFT = ".herkunft"  # in .trash/<stempel>/: Pfad des dorthin gelegten Eintrags
 
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/heic", ".heic")
 mimetypes.add_type("text/markdown", ".md")
 
 ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+TOP_LOCKED = os.environ.get("FILES_TOP_LOCKED", "true" if ROOT == Path("/share") else "false").lower() == "true"
 
 
 class Fehler(Exception):
@@ -97,6 +102,13 @@ def schreibbar(p: Path) -> None:
         raise Fehler(f"Geschützter Pfad ({', '.join(sorted(gesperrt))}), hier wird nicht geschrieben")
     if p == ROOT:
         raise Fehler("Die Wurzel selbst kann nicht geändert werden")
+
+
+def nicht_oberste_ebene(p: Path) -> None:
+    """Ganze Ordner direkt unter der Wurzel (bei /share die Ordner der Apps) bleiben, wo sie sind."""
+    if TOP_LOCKED and p.parent == ROOT and p.is_dir() and not p.is_symlink():
+        raise Fehler(f"{rel(p)}/ liegt direkt unter der Wurzel und wird nicht als Ganzes verschoben oder in den "
+                     "Papierkorb gelegt; einzelne Dateien oder Unterordner darin gehen")
 
 
 def zeit(ts: float) -> str:
@@ -365,6 +377,7 @@ def file_move(a: dict) -> list:
     kopie = bool(a.get("copy"))
     if not kopie:
         schreibbar(src)
+        nicht_oberste_ebene(src)
     schreibbar(dst)
     if dst.is_dir():
         dst = dst / src.name
@@ -396,12 +409,99 @@ def file_trash(a: dict) -> list:
     p = aufloesen(a.get("path", ""))
     schreibbar(p)
     if p.relative_to(ROOT).parts[0] == TRASH:
-        raise Fehler("Liegt schon im Papierkorb; endgültig löschen nur von Hand")
-    stempel = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        raise Fehler("Liegt schon im Papierkorb. Zurückholen mit file_restore (ohne path listet es den Papierkorb), "
+                     "endgültig löschen nur von Hand")
+    nicht_oberste_ebene(p)
+    # eigener Ordner je Aufruf, damit file_restore genau diesen Eintrag zurückholt
+    basis = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    stempel, n = basis, 1
+    while (ROOT / TRASH / stempel).exists():
+        n += 1
+        stempel = f"{basis}-{n}"
     ziel = ROOT / TRASH / stempel / p.relative_to(ROOT)
     ziel.parent.mkdir(parents=True, exist_ok=True)
+    (ROOT / TRASH / stempel / HERKUNFT).write_text(rel(p) + "\n", encoding="utf-8")
     shutil.move(str(p), str(ziel))
-    return [{"type": "text", "text": f"In den Papierkorb verschoben: {rel(p)} → {rel(ziel)}"}]
+    return [{"type": "text", "text": f"In den Papierkorb verschoben: {rel(p)} → {rel(ziel)} (zurück mit file_restore)"}]
+
+
+def papierkorb_eintraege() -> list[tuple[str, str]]:
+    """(stempel, ursprünglicher Pfad), neueste zuerst. Ohne .herkunft (ältere Einträge): dem Ordner folgen,
+    solange er genau einen Unterordner enthält."""
+    korb = ROOT / TRASH
+    if not korb.is_dir():
+        return []
+    out = []
+    for d in sorted((x for x in korb.iterdir() if x.is_dir() and not x.is_symlink()), key=lambda x: x.name, reverse=True):
+        h = d / HERKUNFT
+        if h.is_file():
+            pfad = h.read_text(encoding="utf-8").strip()
+            if (d / pfad).exists() or (d / pfad).is_symlink():
+                out.append((d.name, pfad))
+            continue
+        p = d
+        while True:
+            kinder = [k for k in p.iterdir()]
+            if len(kinder) == 1 and kinder[0].is_dir() and not kinder[0].is_symlink():
+                p = kinder[0]
+            else:
+                break
+        if p != d:
+            out.append((d.name, p.relative_to(d).as_posix()))
+        else:
+            out += [(d.name, k.name) for k in sorted(kinder)]
+    return out
+
+
+def file_restore(a: dict) -> list:
+    pfad = (a.get("path") or "").strip().strip("/")
+    if pfad.startswith(str(ROOT).lstrip("/") + "/"):
+        pfad = pfad[len(str(ROOT)):].strip("/")
+    eintraege = papierkorb_eintraege()
+    if not pfad:
+        if not eintraege:
+            return [{"type": "text", "text": "Papierkorb ist leer"}]
+        zeilen = [f"{TRASH}/{s}/{p}  ← {p}" for s, p in eintraege[:MAX_LIST]]
+        return [{"type": "text", "text": "Im Papierkorb (neueste zuerst; zurückholen mit path = einer dieser Pfade "
+                 "oder dem ursprünglichen Pfad):\n" + "\n".join(zeilen)}]
+    if READ_ONLY:
+        raise Fehler("Nur-Lese-Modus")
+    teile = pfad.split("/")
+    if teile[0] == TRASH:
+        if len(teile) < 3:
+            raise Fehler(f"Pfad wie {TRASH}/<zeitstempel>/<ursprünglicher pfad> angeben (Liste: file_restore ohne path)")
+        stempel, orig = teile[1], "/".join(teile[2:])
+    else:
+        treffer = [s for s, p in eintraege if p == pfad]
+        if not treffer:
+            raise Fehler(f"{pfad} liegt nicht im Papierkorb (Liste: file_restore ohne path)")
+        stempel, orig = treffer[0], pfad
+    quelle = aufloesen(f"{TRASH}/{stempel}/{orig}")
+    if quelle.relative_to(ROOT).parts[:2] != (TRASH, stempel):
+        raise Fehler("Kein Eintrag im Papierkorb")
+    ziel_angabe = (a.get("destination") or "").strip()
+    ziel = aufloesen(ziel_angabe or orig, muss_existieren=False)
+    if ziel.relative_to(ROOT).parts[:1] == (TRASH,):
+        raise Fehler("Ziel liegt im Papierkorb")
+    schreibbar(ziel)
+    if ziel.exists() or ziel.is_symlink():
+        raise Fehler(f"{rel(ziel)} gibt es schon, wird nicht überschrieben. Vorhandenes erst prüfen oder mit "
+                     "destination an einen anderen Ort zurückholen")
+    neu = [q for q in reversed(ziel.parents) if q != ROOT and ROOT in q.parents and not q.exists()]
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    for q in neu:
+        besitz_uebernehmen(q, q.parent)
+    shutil.move(str(quelle), str(ziel))
+    # leere Ordner im Papierkorb (und .herkunft) aufräumen
+    korb = ROOT / TRASH / stempel
+    h = korb / HERKUNFT
+    if h.is_file() and h.read_text(encoding="utf-8").strip() == orig:
+        h.unlink()
+    p = quelle.parent
+    while p != korb.parent and p.is_dir() and not any(p.iterdir()):
+        p.rmdir()
+        p = p.parent
+    return [{"type": "text", "text": f"Zurückgeholt: {TRASH}/{stempel}/{orig} → {rel(ziel)}"}]
 
 
 def file_get(a: dict) -> list:
@@ -748,8 +848,14 @@ TOOLS = [
      "Überschreibt nur mit overwrite=true.",
      {"source": PFAD, "destination": _p("Zielpfad oder vorhandener Zielordner"), "copy": _p("Kopieren statt verschieben", "boolean"),
       "overwrite": _p("Vorhandene Zieldatei ersetzen", "boolean")}, ["source", "destination"]),
-    ("file_trash", True, f"Löscht eine Datei oder einen Ordner nicht endgültig, sondern verschiebt ihn nach {TRASH}/ (mit Zeitstempel).",
+    ("file_trash", True, f"Löscht eine Datei oder einen Ordner nicht endgültig, sondern verschiebt ihn nach {TRASH}/ (mit Zeitstempel). "
+     "Nur zum Löschen; zum Zurückholen file_restore.",
      {"path": PFAD}, ["path"]),
+    ("file_restore", True, f"Papierkorb: ohne path die Einträge in {TRASH}/ auflisten (neueste zuerst), mit path einen Eintrag an "
+     "seinen ursprünglichen Ort zurückholen. Überschreibt nie; gibt es das Ziel schon, mit destination woanders hin.",
+     {"path": _p(f"Eintrag aus der Liste ({TRASH}/<zeitstempel>/<pfad>) oder der ursprüngliche Pfad (dann der neueste "
+                 "Eintrag dazu); leer = auflisten"),
+      "destination": _p("Anderer Zielpfad statt des ursprünglichen")}, []),
     ("file_get", False, f"Holt eine Datei als Binärinhalt (Resource mit Blob), höchstens {MAX_BYTES // (1024 * 1024)} MB je Aufruf; "
      "größere in Teilen mit offset/length. Für Text file_read_text, für Bilder zum Ansehen file_preview.",
      {"path": PFAD, "offset": _p("Startbyte", "integer"), "length": _p("Anzahl Bytes", "integer")}, ["path"]),
@@ -764,6 +870,7 @@ TOOLS = [
 HANDLER = {
     "files_list": files_list, "file_info": file_info, "file_read_text": file_read_text, "file_write_text": file_write_text,
     "file_edit": file_edit, "file_search": file_search, "file_move": file_move, "file_trash": file_trash,
+    "file_restore": file_restore,
     "file_get": file_get, "file_put": file_put, "file_preview": file_preview,
 }
 
