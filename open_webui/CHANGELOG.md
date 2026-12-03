@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.13.5.3 (2026-12-03)
+
+- **Benachrichtigungen schneller, wenn du nicht da bist.** Open WebUI zählt dich bis 3 Minuten
+  nach dem letzten Heartbeat als anwesend und schickt so lange keine Benachrichtigung mit
+  Zustellung „Wenn abwesend“. Ein Patch macht die Schwelle über `ABWESEND_NACH_SEKUNDEN`
+  (in `extra_env`, mindestens 10) einstellbar; dazu passend `WEBSOCKET_HEARTBEAT_INTERVAL`
+  verkürzen. Ohne die Variable bleibt es bei 3 Minuten. Siehe DOCS „Benachrichtigungen, wenn du
+  nicht da bist“.
+
 ## 0.13.5.2 (2026-12-02)
 
 - SearXNG (Web-Suche) auf Stand 2026-12-01 (vorher 2026-11-23), [Änderungen](https://github.com/searxng/searxng/compare/a7163d091037...21ec6283bd87)

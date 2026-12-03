@@ -144,6 +144,22 @@ Die MCP-Apps auf demselben Gerät sind intern über ihren Hostnamen erreichbar
 - **Nur mit OAuth-Login** (mcp-auth-proxy): die öffentliche URL eintragen. Der Login-Ablauf
   prüft, dass Aussteller und Adresse zusammenpassen, die interne Adresse geht dort nicht.
 
+## Benachrichtigungen, wenn du nicht da bist
+
+Open WebUI ruft ein Benachrichtigungsziel mit Zustellung „Wenn abwesend“ (Einstellungen →
+Benachrichtigungen) nur auf, wenn du gerade nicht aktiv bist. Aktiv heißt: Eine geöffnete Seite
+hat sich zuletzt vor weniger als 3 Minuten gemeldet (Heartbeat alle 30 Sekunden). Kürzer geht es
+mit zwei Einträgen in `extra_env`:
+
+| Eintrag | Wirkung |
+|---|---|
+| `ABWESEND_NACH_SEKUNDEN=15` | Abwesend, wenn sich 15 Sekunden lang keine Seite gemeldet hat (mindestens 10, Standard 180). Die Schwelle setzt ein Patch dieser App. |
+| `WEBSOCKET_HEARTBEAT_INTERVAL=5` | Offene Seiten melden sich alle 5 Sekunden (5–90, Standard 30) |
+
+Die Schwelle sollte mindestens das Doppelte des Heartbeats sein, sonst gilt eine offene Seite
+zwischen zwei Meldungen als abwesend. Ein Browser im Hintergrund oder eine geschlossene App meldet
+sich nicht mehr; dann kommt die Benachrichtigung nach Ablauf der Schwelle.
+
 ## Updates und Backup
 
 - Die Version von Open WebUI ist fest (`OPEN_WEBUI_VERSION` im Dockerfile). Ein täglicher
