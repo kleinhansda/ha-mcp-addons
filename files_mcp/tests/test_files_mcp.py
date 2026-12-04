@@ -271,6 +271,15 @@ class Schreiben(Basis):
         self.assertEqual((self.root / "openwebui/inbox/.index.json").read_text(), "{}")
         self.assertFalse((self.root / ".trash/2026-12-03_171053").exists())
 
+    def test_trash_wiederholt_ist_kein_fehler(self):
+        self.s.ok("file_trash", path="sub/daten.csv")
+        text, _ = self.s.ok("file_trash", path="sub/daten.csv")  # zweiter Aufruf: kein Fehler
+        self.assertIn("Schon erledigt", text)
+        self.assertIn("file_restore", text)
+        text, err, _ = self.s.call("file_trash", path="gibt/es/nicht.txt")
+        self.assertTrue(err)
+        self.assertIn("Nicht gefunden", text)
+
     def test_trash_im_papierkorb_verweist_auf_restore(self):
         self.s.ok("file_trash", path="notiz.md")
         eintrag = self.s.ok("file_restore")[0].splitlines()[1].split("  ")[0]
