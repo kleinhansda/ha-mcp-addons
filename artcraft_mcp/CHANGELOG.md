@@ -3,6 +3,10 @@
 Neue Versionen der Apps trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.6.12 (2026-12-04)
+
+- VectorCraft 0.25.1 → 0.25.2
+
 ## 1.6.11 (2026-12-03)
 
 - Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
