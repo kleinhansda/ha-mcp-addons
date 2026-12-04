@@ -406,7 +406,15 @@ def file_move(a: dict) -> list:
 
 
 def file_trash(a: dict) -> list:
-    p = aufloesen(a.get("path", ""))
+    p = aufloesen(a.get("path", ""), muss_existieren=False)
+    if not p.exists() and not p.is_symlink():
+        # Wiederholter Aufruf (z. B. nach einer verlorenen Antwort): kein Fehler, damit das Modell nicht weiterprobiert
+        orig = p.relative_to(ROOT).as_posix()
+        treffer = [st for st, q in papierkorb_eintraege() if q == orig]
+        if treffer:
+            return [{"type": "text", "text": f"Schon erledigt: {orig} liegt bereits im Papierkorb ({TRASH}/{treffer[0]}/{orig}). "
+                     "Nicht erneut aufrufen; zurückholen mit file_restore."}]
+        raise Fehler(f"Nicht gefunden: {orig}")
     schreibbar(p)
     if p.relative_to(ROOT).parts[0] == TRASH:
         raise Fehler("Liegt schon im Papierkorb. Zurückholen mit file_restore (ohne path listet es den Papierkorb), "

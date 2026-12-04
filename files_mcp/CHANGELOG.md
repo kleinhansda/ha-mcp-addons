@@ -3,6 +3,12 @@
 Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.2.4 (2026-12-04)
+
+- `file_trash` auf etwas, das schon im Papierkorb liegt (zweiter Aufruf, etwa nach einer verlorenen Antwort),
+  meldet jetzt „Schon erledigt“ mit dem Ort im Papierkorb statt „Nicht gefunden“. Ein Modell hatte den
+  Fehler für ein Problem gehalten und den Aufruf wiederholt, bis die Werkzeuge gesperrt wurden.
+
 ## 1.2.3 (2026-12-03)
 
 - **Neu: `file_restore`.** Ohne `path` listet es den Papierkorb (neueste zuerst), mit `path` holt es
