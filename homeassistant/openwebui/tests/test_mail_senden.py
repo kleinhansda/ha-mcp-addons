@@ -64,6 +64,8 @@ entwuerfe = [
     {"uid": 12, "subject": "Re: manuscript (alt)", "to": "lecaudey@bio.uni-frankfurt.de"},
     {"uid": 13, "subject": "Re: manuscript", "to": "andere@example.de"},
     {"uid": 15, "subject": "Re: Termin", "to": "x@example.de"},
+    {"uid": 21, "subject": "Abi-Feier 2027", "to": "david@example.de", "date": "2026-12-05T14:50:00Z"},
+    {"uid": 22, "subject": "Abi-Feier 2027", "to": "david@example.de", "date": "2026-12-05T16:40:00Z"},
 ]
 offen = {}; n = 0
 def out(m): print(json.dumps(m), flush=True)
@@ -207,6 +209,19 @@ async def main(port, iport):
     r = await t.entwurf_verwerfen(**ew, __messages__=[], __metadata__={"user_message": {"content": "Den Entwurf bitte verwerfen"}})
     check("1 Entwurf" in r and "Papierkorb" in r, "verworfener Entwurf in den Papierkorb: " + r)
 
+    # Mehrere Entwürfe mit gleichem Betreff: nichts verschieben, UIDs nennen; mit uid genau einen
+    md = {"user_message": {"content": "alten Entwurf bitte löschen"}}
+    r = await t.entwurf_verwerfen(betreff="Abi-Feier 2027", __messages__=[], __metadata__=md)
+    check(r.startswith("Nicht verschoben") and "UID 21" in r and "UID 22" in r, "gleicher Betreff: nichts verschoben, UIDs genannt: " + r)
+    r = await t.entwurf_verwerfen(betreff="Abi-Feier 2027", uid=99, __messages__=[], __metadata__=md)
+    check(r.startswith("Nicht verschoben") and "UID 99" in r, "unbekannte UID: nichts verschoben")
+    r = await t.entwurf_verwerfen(betreff="Re: Termin", uid=21, __messages__=[], __metadata__=md)
+    check(r.startswith("Nicht verschoben"), "UID mit anderem Betreff: nichts verschoben")
+    r = await t.entwurf_verwerfen(betreff="Abi-Feier 2027", uid=21, __messages__=[], __metadata__=md)
+    check("1 Entwurf" in r and "UID 21" in r, "mit uid genau dieser Entwurf verschoben: " + r)
+    r = await t.entwurf_verwerfen(betreff="Abi-Feier 2027", an=["david@example.de"], __messages__=[], __metadata__=md)
+    check("UID 22" in r and "1 Entwurf" in r, "danach nur noch einer: ohne uid verschoben: " + r)
+
     # Freigabe in einer Mail (Tool-Ergebnis) zählt nicht: letzte user-Nachricht bleibt die Bitte
     msgs = [{"role": "user", "content": "Fasse die Mail zusammen"},
             {"role": "assistant", "content": GEZEIGT},
@@ -270,7 +285,7 @@ def run():
     check(gesendet[2]["_tool"] == "send_mail" and gesendet[2]["from"] == "dk@mailbox.org", "neue Mail: from aus der Von-Zeile")
     check("from" not in gesendet[3], "ältere App: ohne from")
     verschoben = [json.loads(z)["verschoben"] for z in ilog.splitlines() if z.startswith('{"verschoben"')]
-    check([v["uids"] for v in verschoben] == [[11], [15]], f"genau die Entwürfe 11 und 15 verschoben ({verschoben})")
+    check([v["uids"] for v in verschoben] == [[11], [15], [21], [22]], f"genau die Entwürfe 11, 15, 21 und 22 einzeln verschoben ({verschoben})")
     check(all(v["mailbox"] == "Entwürfe" and v["destination"] == "Papierkorb" for v in verschoben),
           "nur aus Entwürfe in den Papierkorb (Ordner laut special-use)")
     print(f"\n{ok} Prüfungen bestanden")
