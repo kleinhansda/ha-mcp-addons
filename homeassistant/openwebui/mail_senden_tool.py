@@ -1,8 +1,8 @@
 """
 title: Mail senden approval
 author: David
-version: 1.5.0
-description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur nach Freigabe im Chat: Davids letzte Nachricht muss „ja“, „senden“, „yes“ oder „send“ sein, und Absender, Empfänger, Betreff und Text müssen genau so in der Antwort davor stehen. Kein Dialog. Absender bei Antworten automatisch: die Adresse, an die die Mail ging; bei neuen Mails die im Entwurf gezeigte „Von:“-Adresse, sonst die Standardadresse. Räumt passende Entwürfe danach in den Papierkorb; verworfene Entwürfe mit entwurf_verwerfen.
+version: 1.6.0
+description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur nach Freigabe im Chat: Davids letzte Nachricht muss „ja“, „senden“, „yes“ oder „send“ sein, und Absender, Empfänger, Betreff und Text müssen genau so in der Antwort davor stehen. Kein Dialog. Absender bei Antworten automatisch: die Adresse, an die die Mail ging; bei neuen Mails die im Entwurf gezeigte „Von:“-Adresse, sonst die Standardadresse. Räumt passende Entwürfe danach in den Papierkorb; verworfene Entwürfe mit entwurf_verwerfen (bei mehreren mit gleichem Betreff über die UID).
 """
 
 # Ersetzt für die Modelle das MCP-Werkzeug mboxsend. smtp-mcp fragt vor jedem Versand per
@@ -15,8 +15,11 @@ description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur
 # aus der ersten „Von:“-Zeile der freigegebenen Fassung, ohne sie die erste eingetragene Adresse. Die
 # Adresse muss wie Empfänger und Text in der gezeigten Fassung stehen („Von: …“); ob sie eine von
 # Davids Absenderadressen ist, prüft smtp-mcp (sonst kein Versand).
-# Entwürfe: nach dem Senden und mit entwurf_verwerfen werden Entwürfe mit genau diesem Betreff und
-# diesen Empfängern aus dem Entwürfe-Ordner in den Papierkorb verschoben (wiederherstellbar, nie gelöscht).
+# Entwürfe: nach dem Senden werden Entwürfe mit genau diesem Betreff und diesen Empfängern aus dem
+# Entwürfe-Ordner in den Papierkorb verschoben (wiederherstellbar, nie gelöscht). entwurf_verwerfen
+# verschiebt genau einen Entwurf; passen mehrere, nennt es deren UIDs und verschiebt erst mit uid.
+# Verschieben und Löschen über mbox (move_messages, delete_messages) fragen per Rückfrage nach, die
+# Open WebUI nicht anzeigt; die Brücke lehnt sie dann ab. Dieses Werkzeug beantwortet die Rückfrage selbst.
 
 import hashlib
 import json
@@ -249,48 +252,80 @@ class Tools:
                 papierkorb = b.get("path") or papierkorb
         return entwuerfe, papierkorb
 
-    async def _entwuerfe_wegraeumen(self, an: list, betreff: str) -> str:
-        """Entwürfe mit genau diesem Betreff und allen Empfängern in den Papierkorb. Rückgabe: Satz für das Modell."""
-        if not self.valves.imap_url or not an or not betreff.strip():
-            return ""
+    async def _entwuerfe_finden(self, an: list, betreff: str) -> tuple[str, str, list, str]:
+        """(Entwürfe-Ordner, Papierkorb, Entwürfe mit genau diesem Betreff und allen Empfängern, Fehler)."""
         entwuerfe, papierkorb = await self._ordner()
-        a = await self._mcp(self.valves.imap_url, "list_messages",
-                            {"mailbox": entwuerfe, "to": an[0], "subject": betreff[:200], "limit": 20}, [])
+        args = {"mailbox": entwuerfe, "subject": betreff[:200], "limit": 20}
+        if an:
+            args["to"] = an[0]
+        a = await self._mcp(self.valves.imap_url, "list_messages", args, [])
         sc, fehler = _ergebnis(a)
         if sc is None:
-            return f"Entwürfe nicht geprüft: {fehler}"
-        uids = [m["uid"] for m in sc.get("messages") or []
-                if isinstance(m.get("uid"), int)
-                and (m.get("subject") or "").strip().lower() == betreff.strip().lower()
-                and all(x.lower() in (m.get("to") or "").lower() for x in an)][:MAX_ENTWUERFE]
-        if not uids:
-            return "Kein passender Entwurf im Ordner Entwürfe."
+            return entwuerfe, papierkorb, [], fehler
+        treffer = [m for m in sc.get("messages") or []
+                   if isinstance(m.get("uid"), int)
+                   and (m.get("subject") or "").strip().lower() == betreff.strip().lower()
+                   and all(x.lower() in (m.get("to") or "").lower() for x in an)]
+        return entwuerfe, papierkorb, treffer, ""
+
+    async def _verschieben(self, uids: list, entwuerfe: str, papierkorb: str) -> str:
         a = await self._mcp(self.valves.imap_url, "move_messages",
                             {"uids": uids, "mailbox": entwuerfe, "destination": papierkorb}, [entwuerfe, papierkorb])
         sc, fehler = _ergebnis(a)
         if sc is None:
             return f"Entwurf nicht verschoben: {fehler}"
-        return f"{len(uids)} Entwurf/Entwürfe mit diesem Betreff in den Papierkorb ({papierkorb}) verschoben."
+        return f"{len(uids)} Entwurf/Entwürfe in den Papierkorb ({papierkorb}) verschoben (UID {', '.join(map(str, uids))})."
+
+    async def _entwuerfe_wegraeumen(self, an: list, betreff: str) -> str:
+        """Nach dem Senden: Entwürfe mit genau diesem Betreff und allen Empfängern in den Papierkorb."""
+        if not self.valves.imap_url or not an or not betreff.strip():
+            return ""
+        entwuerfe, papierkorb, treffer, fehler = await self._entwuerfe_finden(an, betreff)
+        if fehler:
+            return f"Entwürfe nicht geprüft: {fehler}"
+        if not treffer:
+            return "Kein passender Entwurf im Ordner Entwürfe."
+        return await self._verschieben([m["uid"] for m in treffer][:MAX_ENTWUERFE], entwuerfe, papierkorb)
 
     async def entwurf_verwerfen(
         self,
-        an: list[str],
         betreff: str,
+        an: Optional[list[str]] = None,
+        uid: Optional[int] = None,
         __messages__: Optional[list] = None,
         __metadata__: Optional[dict] = None,
     ) -> str:
         """
-        Verschiebt einen verworfenen Mail-Entwurf aus dem Ordner Entwürfe in den Papierkorb (wiederherstellbar).
-        Nur aufrufen, wenn David den Entwurf verwerfen oder löschen will. Trifft nur Entwürfe mit genau
-        diesem Betreff und diesen Empfängern. Nach mail_senden ist das nicht nötig, das räumt selbst auf.
-        :param an: Empfänger des Entwurfs, z. B. ["name@example.de"].
+        Verschiebt genau einen verworfenen Mail-Entwurf aus dem Ordner Entwürfe in den Papierkorb (wiederherstellbar).
+        Nur aufrufen, wenn David den Entwurf verwerfen oder löschen will. Dafür nie move_messages oder delete_messages
+        von mbox nehmen: deren Rückfrage zeigt Open WebUI nicht an, sie werden immer abgelehnt.
+        Trifft nur Entwürfe mit genau diesem Betreff (und diesen Empfängern, falls angegeben). Passen mehrere,
+        verschiebt es nichts und nennt deren UIDs; dann mit uid genau den gewünschten wählen (UIDs auch aus
+        list_messages im Ordner Entwürfe). Nach mail_senden ist das nicht nötig, das räumt selbst auf.
         :param betreff: Betreff des Entwurfs, genau wie gespeichert (bei Antworten mit „Re: “).
+        :param an: Empfänger des Entwurfs, z. B. ["name@example.de"]; optional, grenzt die Treffer ein.
+        :param uid: UID des Entwurfs im Ordner Entwürfe, wenn mehrere denselben Betreff haben.
         """
         nachricht = originalnachricht(__metadata__, __messages__ or [])
         if not VERWERFEN_RE.search(nachricht or ""):
             return "Nicht verschoben: David hat in seiner letzten Nachricht nicht gesagt, dass der Entwurf weg soll (z. B. „verwerfen“, „löschen“)."
+        if not self.valves.imap_url or not (betreff or "").strip():
+            return "Nicht verschoben: Betreff fehlt oder die Mail-Brücke ist nicht eingetragen."
         try:
-            return await self._entwuerfe_wegraeumen(list(an or []), betreff)
+            entwuerfe, papierkorb, treffer, fehler = await self._entwuerfe_finden(list(an or []), betreff)
+            if fehler:
+                return f"Nicht verschoben: Entwürfe nicht lesbar: {fehler}"
+            if uid is not None:
+                treffer = [m for m in treffer if m["uid"] == uid]
+                if not treffer:
+                    return f"Nicht verschoben: kein Entwurf mit UID {uid} und genau diesem Betreff im Ordner {entwuerfe}."
+            if not treffer:
+                return "Kein passender Entwurf im Ordner Entwürfe."
+            if len(treffer) > 1:
+                liste = "; ".join(f"UID {m['uid']}: an {m.get('to') or '?'}, {m.get('date') or 'ohne Datum'}" for m in treffer)
+                return (f"Nicht verschoben: {len(treffer)} Entwürfe haben diesen Betreff ({liste}). "
+                        "David fragen, welcher weg soll, dann mit uid erneut aufrufen.")
+            return await self._verschieben([treffer[0]["uid"]], entwuerfe, papierkorb)
         except Exception as e:
             return f"Nicht verschoben: {e}"
 
