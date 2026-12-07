@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.0 (2026-12-07)
+
+- Open Terminal 0.18.9 → 0.19.0, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.0)
+
 ## 0.18.9.1 (2026-12-02)
 
 - **Sicherheit, Mehrbenutzer: neue Konten wieder mit UIDs ab 20000.** Open Terminal vergibt seit
