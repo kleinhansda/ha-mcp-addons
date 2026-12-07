@@ -18,6 +18,23 @@ entries:
     name: Root folder
     description: Folder under /share the server works in. /share itself exposes the data of all apps below it (vault,
       Paperless, Nextcloud …).
+- key: rueckfrage_werkzeuge
+  default: file_trash
+  schema: "match(^([A-Za-z0-9_.-]+( ?, ?[A-Za-z0-9_.-]+)*)?$)?"
+  de:
+    name: Bestätigung vor Werkzeugen
+    description: >-
+      Kommagetrennte Werkzeugnamen. Vor jedem Aufruf über den internen Zugang fragt die App beim Client nach
+      (Werkzeug, Pfad, Ziel) und führt ihn nur nach ausdrücklicher Bestätigung aus; Clients ohne Rückfragen
+      bekommen „Nicht gesendet: nicht bestätigt“, die Datei bleibt unverändert. In Open WebUI erscheint ein
+      Formular im Chat. Gilt nicht für den öffentlichen Zugang. Leer = aus.
+  en:
+    name: Confirmation before tools
+    description: >-
+      Comma-separated tool names. Before every call via internal access the app asks the client (tool, path,
+      destination) and runs it only after explicit confirmation; clients without elicitation get "Nicht
+      gesendet: nicht bestätigt" and the file stays untouched. Open WebUI shows a form in the chat. Does not
+      apply to public access. Empty = off.
 - key: read_only
   default: false
   schema: bool

@@ -84,6 +84,7 @@ Mit **Nur lesen** bietet der Server die schreibenden Werkzeuge gar nicht erst an
 |---|---|
 | `internal_access` | Zusätzlich intern ohne Login unter Port 9080 |
 | `root` | Wurzelordner unter `/share` (Standard `/share/artcraft/work`) |
+| `rueckfrage_werkzeuge` | Vor diesen Werkzeugen (Standard `file_trash`) im internen Zugang eine Bestätigung im Client verlangen, in Open WebUI als Formular im Chat. Leer = aus |
 | `read_only` | Nur lesende Werkzeuge |
 | `protected` | Geschützte Ordner-/Dateinamen, kommagetrennt |
 | `max_mb` | Grenze je `file_get`/`file_put`-Aufruf (1–50 MB) |
