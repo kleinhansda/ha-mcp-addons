@@ -1,7 +1,7 @@
 """
 title: Mail senden approval
 author: David
-version: 1.7.0
+version: 1.7.1
 description: Sendet eine Mail oder Antwort, auch mit Anhängen, von Davids mailbox.org-Adressen (smtp-mcp, mailbox.org MCP) oder vom Hannesbräu-Konto (Gmail, Google Workspace MCP; Absender info@hannesbraeu.de), nur nach Freigabe im Chat: Davids letzte Nachricht muss „ja“, „senden“, „yes“ oder „send“ sein, und Absender, Empfänger, Betreff, Text und die Dateinamen der Anhänge müssen genau so in der Antwort davor stehen. Kein Dialog. Absender bei Antworten automatisch: die Adresse, an die die Mail ging; bei neuen Mails die im Entwurf gezeigte „Von:“-Adresse, sonst die Standardadresse. Räumt passende Entwürfe danach in den Papierkorb; verworfene Entwürfe mit entwurf_verwerfen (bei mehreren mit gleichem Betreff über die UID).
 """
 
@@ -11,6 +11,9 @@ description: Sendet eine Mail oder Antwort, auch mit Anhängen, von Davids mailb
 # Die Brücke fragt dort vor dem Versand nach („Bestätigung vor Werkzeugen“); beantwortet wie bei smtp-mcp.
 # Anhänge: absolute Pfade unter /share. Gmail liest sie selbst (Option upload_dirs der App); smtp-mcp
 # nur aus seinem Ordner mbox/outbox (Ventil mbox_outbox), dorthin muss die Datei vorher kopiert sein.
+# Tokens: Sind die Ventile token bzw. gmail_token leer, nimmt das Werkzeug den Bearer-Schlüssel der
+# Werkzeug-Server-Verbindung in Open WebUI mit derselben URL (Administration → Werkzeug-Server). So wird
+# jedes Token nur an einer Stelle gepflegt; es verlässt Open WebUI nicht und wird nie ausgegeben.
 # Ersetzt für die Modelle das MCP-Werkzeug mboxsend. smtp-mcp fragt vor jedem Versand per
 # Rückfrage (elicitation) nach; dieses Werkzeug beantwortet sie selbst, aber erst, nachdem es im
 # Chatverlauf (__messages__) geprüft hat, dass David den gezeigten Text freigegeben hat. Eine
@@ -152,6 +155,19 @@ def pruefe_anhaenge(anhaenge: list, gmail: bool, outbox: str) -> Optional[str]:
     return None
 
 
+def token_aus_verbindung(request: Any, url: str) -> str:
+    """Bearer-Schlüssel der Werkzeug-Server-Verbindung mit dieser URL (leer, wenn keine passt)."""
+    try:
+        verbindungen = request.app.state.config.TOOL_SERVER_CONNECTIONS or []
+    except Exception:
+        return ""
+    ziel = (url or "").rstrip("/")
+    for c in verbindungen:
+        if isinstance(c, dict) and (c.get("url") or "").rstrip("/") == ziel and c.get("auth_type", "bearer") == "bearer":
+            return str(c.get("key") or "")
+    return ""
+
+
 def _ergebnis(antwort: dict) -> tuple[Optional[dict], str]:
     """(structuredContent oder None, Fehlertext) aus einer tools/call-Antwort."""
     if antwort.get("error"):
@@ -221,6 +237,7 @@ class Tools:
         alle Werte aus muss_enthalten nennt (Empfänger bzw. Quell- und Zielordner)."""
         kopf = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         token = self.valves.token if token is None else token
+        token = token or token_aus_verbindung(getattr(self, "_anfrage", None), url)
         if token:
             kopf["Authorization"] = "Bearer " + token
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.valves.zeitlimit)) as s:
@@ -361,6 +378,7 @@ class Tools:
         uid: Optional[int] = None,
         __messages__: Optional[list] = None,
         __metadata__: Optional[dict] = None,
+        __request__=None,
     ) -> str:
         """
         Verschiebt genau einen verworfenen Mail-Entwurf aus dem Ordner Entwürfe in den Papierkorb (wiederherstellbar).
@@ -373,6 +391,7 @@ class Tools:
         :param an: Empfänger des Entwurfs, z. B. ["name@example.de"]; optional, grenzt die Treffer ein.
         :param uid: UID des Entwurfs im Ordner Entwürfe, wenn mehrere denselben Betreff haben.
         """
+        self._anfrage = __request__
         nachricht = originalnachricht(__metadata__, __messages__ or [])
         if not VERWERFEN_RE.search(nachricht or ""):
             return "Nicht verschoben: David hat in seiner letzten Nachricht nicht gesagt, dass der Entwurf weg soll (z. B. „verwerfen“, „löschen“)."
@@ -412,6 +431,7 @@ class Tools:
         __metadata__: Optional[dict] = None,
         __model__: Optional[dict] = None,
         __event_emitter__=None,
+        __request__=None,
     ) -> str:
         """
         Sendet eine Mail oder Antwort, auch mit Anhängen, von Davids mailbox.org-Adresse oder (nur Hannesbräu-Modelle)
@@ -432,6 +452,7 @@ class Tools:
         :param anhaenge: Anhänge als absolute Pfade unter /share. mailbox.org: nur aus /share/mbox/outbox/ (vorher dorthin kopieren); Gmail: z. B. /share/hannesbraeu/….
         :param thread_id: Nur Gmail-Antworten: Thread-ID der beantworteten Mail.
         """
+        self._anfrage = __request__
         an, cc, bcc = list(an or []), list(cc or []), list(bcc or [])
         if not an:
             return "Nicht gesendet: kein Empfänger."

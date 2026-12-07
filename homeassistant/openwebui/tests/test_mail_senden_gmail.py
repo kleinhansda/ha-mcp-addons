@@ -113,6 +113,17 @@ async def main(port):
     check(r.startswith("Nicht gesendet") and "/share/mbox/outbox" in r, "mailbox.org: Anhang außerhalb outbox abgelehnt: " + r)
 
     # Rückfrage, die den Empfänger nicht nennt, wird abgelehnt
+    # Token aus der Werkzeug-Server-Verbindung, wenn das Ventil leer ist
+    class _Cfg: TOOL_SERVER_CONNECTIONS = [{"url": t.valves.gmail_url + "/", "auth_type": "bearer", "key": "geheim"},
+                                           {"url": "http://andere/mcp", "auth_type": "bearer", "key": "falsch"}]
+    class _App: state = type("S", (), {"config": _Cfg})()
+    class _Req: app = _App()
+    check(mod.token_aus_verbindung(_Req(), t.valves.gmail_url) == "geheim", "Token aus passender Verbindung gelesen")
+    check(mod.token_aus_verbindung(None, t.valves.gmail_url) == "", "ohne Request kein Token")
+    t.valves.gmail_token = ""
+    r = await t.mail_senden(**kw, __messages__=verlauf("ja"), __model__=HB, __metadata__={"chat_id": "c6"}, __request__=_Req())
+    check(r.startswith("Gesendet von info@hannesbraeu.de (Gmail)"), "leeres Ventil: Token aus der Verbindung genutzt: " + r)
+
     t.valves.gmail_token = "falsch"
     r = await t.mail_senden(**kw, __messages__=verlauf("ja"), __model__=HB, __metadata__={"chat_id": "c4"})
     check(r.startswith("Nicht gesendet") and "401" in r, "falscher Token: nicht gesendet")
@@ -144,7 +155,7 @@ def run():
             proc.terminate()
             log = proc.communicate(timeout=5)[1]
     gesendet = [json.loads(z)["gesendet"] for z in log.splitlines() if z.startswith('{"gesendet"')]
-    check(len(gesendet) == 2, f"genau zwei Mails beim Server angekommen ({len(gesendet)})")
+    check(len(gesendet) == 3, f"genau drei Mails beim Server angekommen ({len(gesendet)})")
     check(gesendet[0]["attachments"] == [{"path": PDF}, {"path": PNG}] and gesendet[0]["body"] == TEXT,
           "Anhänge als path, Text unverändert")
     check("attachments" not in gesendet[1], "ohne Anhänge kein attachments-Feld")
