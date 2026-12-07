@@ -205,7 +205,8 @@ Schon im Image: numpy, pandas, matplotlib, plotly, LibreOffice (z. B. `soffice -
 - Einzelne Versionen festhalten: unter `python_packages` mit Version, z. B. `pandas==2.2.3`.
 - Von Hand neu installieren oder aktualisieren: `terminal-pakete`.
 - R-Pakete aus `r_packages` werden aus den Quellen kompiliert. Der erste Start kann dann
-  deutlich länger dauern.
+  deutlich länger dauern. Sie landen in `~/R/library` unter `/data/home`; im Mehrbenutzer-Modus
+  sehen alle Konten sie (nur lesen).
 
 ## Vorlagen
 

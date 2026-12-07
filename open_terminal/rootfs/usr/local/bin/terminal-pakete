@@ -58,7 +58,9 @@ fi
 
 if [ -n "$(printf '%s' "$RPAKETE" | tr -d '[:space:]')" ]; then
   log "R: $(printf '%s\n' "$RPAKETE" | grep -vc '^\s*$') Pakete aus CRAN ($([ "$UPDATE" = true ] && echo 'mit Aktualisierung' || echo 'nur Fehlende'))"
-  R_PAKETE="$RPAKETE" PAKET_UPDATE="$UPDATE" Rscript --vanilla -e '
+  # Bibliothek ausdrücklich setzen: --vanilla liest /etc/R/Renviron.site nicht, R nähme sonst
+  # ~/R/<Plattform>-library/<Version>, die normale R-Sitzungen nicht durchsuchen.
+  R_LIBS_USER="$HOME/R/library" R_PAKETE="$RPAKETE" PAKET_UPDATE="$UPDATE" Rscript --vanilla -e '
     lib <- Sys.getenv("R_LIBS_USER"); dir.create(lib, recursive = TRUE, showWarnings = FALSE)
     .libPaths(c(lib, .libPaths()))
     repos <- c(CRAN = "https://cloud.r-project.org"); n <- max(1L, parallel::detectCores())
