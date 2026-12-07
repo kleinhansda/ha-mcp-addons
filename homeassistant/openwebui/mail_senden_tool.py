@@ -1,10 +1,19 @@
 """
 title: Mail senden approval
 author: David
-version: 1.6.0
-description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur nach Freigabe im Chat: Davids letzte Nachricht muss „ja“, „senden“, „yes“ oder „send“ sein, und Absender, Empfänger, Betreff und Text müssen genau so in der Antwort davor stehen. Kein Dialog. Absender bei Antworten automatisch: die Adresse, an die die Mail ging; bei neuen Mails die im Entwurf gezeigte „Von:“-Adresse, sonst die Standardadresse. Räumt passende Entwürfe danach in den Papierkorb; verworfene Entwürfe mit entwurf_verwerfen (bei mehreren mit gleichem Betreff über die UID).
+version: 1.7.1
+description: Sendet eine Mail oder Antwort, auch mit Anhängen, von Davids mailbox.org-Adressen (smtp-mcp, mailbox.org MCP) oder vom Hannesbräu-Konto (Gmail, Google Workspace MCP; Absender info@hannesbraeu.de), nur nach Freigabe im Chat: Davids letzte Nachricht muss „ja“, „senden“, „yes“ oder „send“ sein, und Absender, Empfänger, Betreff, Text und die Dateinamen der Anhänge müssen genau so in der Antwort davor stehen. Kein Dialog. Absender bei Antworten automatisch: die Adresse, an die die Mail ging; bei neuen Mails die im Entwurf gezeigte „Von:“-Adresse, sonst die Standardadresse. Räumt passende Entwürfe danach in den Papierkorb; verworfene Entwürfe mit entwurf_verwerfen (bei mehreren mit gleichem Betreff über die UID).
 """
 
+# Gmail (seit 1.7.0, ersetzt „Gmail senden approval“): Ist der Absender die Gmail-Adresse aus den Ventilen
+# (gmail_absender), geht der Versand über send_gmail_message der App Google Workspace MCP (Brücke
+# gmail_url, Token gmail_token), nur für Modelle, deren ID mit einem Eintrag aus gmail_modelle beginnt.
+# Die Brücke fragt dort vor dem Versand nach („Bestätigung vor Werkzeugen“); beantwortet wie bei smtp-mcp.
+# Anhänge: absolute Pfade unter /share. Gmail liest sie selbst (Option upload_dirs der App); smtp-mcp
+# nur aus seinem Ordner mbox/outbox (Ventil mbox_outbox), dorthin muss die Datei vorher kopiert sein.
+# Tokens: Sind die Ventile token bzw. gmail_token leer, nimmt das Werkzeug den Bearer-Schlüssel der
+# Werkzeug-Server-Verbindung in Open WebUI mit derselben URL (Administration → Werkzeug-Server). So wird
+# jedes Token nur an einer Stelle gepflegt; es verlässt Open WebUI nicht und wird nie ausgegeben.
 # Ersetzt für die Modelle das MCP-Werkzeug mboxsend. smtp-mcp fragt vor jedem Versand per
 # Rückfrage (elicitation) nach; dieses Werkzeug beantwortet sie selbst, aber erst, nachdem es im
 # Chatverlauf (__messages__) geprüft hat, dass David den gezeigten Text freigegeben hat. Eine
@@ -23,6 +32,7 @@ description: Sendet eine Mail oder Antwort über smtp-mcp (mailbox.org MCP), nur
 
 import hashlib
 import json
+import os
 import re
 from typing import Any, Optional
 
@@ -104,7 +114,8 @@ def gezeigter_absender(messages: list) -> str:
 
 
 def pruefe_chat(messages: list, an: list, cc: list, bcc: list, betreff: str, text: str,
-                metadata: Optional[dict] = None, absender: str = "") -> tuple[Optional[str], str]:
+                metadata: Optional[dict] = None, absender: str = "",
+                anhaenge: Optional[list] = None) -> tuple[Optional[str], str]:
     """(Fehler oder None, Schlüssel der Freigabe). Letzte Nachricht von David = Freigabe,
     alle Antworten des Modells seit der Nachricht davor = gezeigte Fassung."""
     idx = [i for i, m in enumerate(messages or []) if isinstance(m, dict) and m.get("role") == "user"]
@@ -125,11 +136,36 @@ def pruefe_chat(messages: list, an: list, cc: list, bcc: list, betreff: str, tex
         fehlt.append("Betreff")
     if _norm(text) not in gezeigt:
         fehlt.append("Text (muss Wort für Wort so in der Antwort davor stehen)")
+    fehlt += [f"Anhang {os.path.basename(a)}" for a in anhaenge or [] if _norm(os.path.basename(a)) not in gezeigt]
     if fehlt:
         return ("Nicht gesendet: weicht von der Fassung ab, die David freigegeben hat (" + ", ".join(fehlt) +
-                "). Die zu sendende Fassung vollständig zeigen und erneut fragen."), ""
+                "). Die zu sendende Fassung vollständig zeigen (mit den Dateinamen der Anhänge) und erneut fragen."), ""
     schluessel = hashlib.sha256(json.dumps([len(idx), freigabe, gezeigt[-2000:]]).encode()).hexdigest()
     return None, schluessel
+
+
+def pruefe_anhaenge(anhaenge: list, gmail: bool, outbox: str) -> Optional[str]:
+    """Anhänge: absolute Pfade unter /share; für smtp-mcp zusätzlich direkt im Ordner mbox/outbox."""
+    for a in anhaenge:
+        if not isinstance(a, str) or not a.startswith("/share/") or ".." in a.split("/"):
+            return f"Nicht gesendet: Anhang {a!r} ist kein absoluter Pfad unter /share/."
+        if not gmail and os.path.dirname(a.rstrip("/")) != outbox.rstrip("/"):
+            return (f"Nicht gesendet: Anhang {os.path.basename(a)} liegt nicht in {outbox}/. Für mailbox.org die Datei "
+                    f"zuerst dorthin kopieren (neuer Name, nichts überschreiben) und den Pfad dort angeben.")
+    return None
+
+
+def token_aus_verbindung(request: Any, url: str) -> str:
+    """Bearer-Schlüssel der Werkzeug-Server-Verbindung mit dieser URL (leer, wenn keine passt)."""
+    try:
+        verbindungen = request.app.state.config.TOOL_SERVER_CONNECTIONS or []
+    except Exception:
+        return ""
+    ziel = (url or "").rstrip("/")
+    for c in verbindungen:
+        if isinstance(c, dict) and (c.get("url") or "").rstrip("/") == ziel and c.get("auth_type", "bearer") == "bearer":
+            return str(c.get("key") or "")
+    return ""
 
 
 def _ergebnis(antwort: dict) -> tuple[Optional[dict], str]:
@@ -182,16 +218,28 @@ class Tools:
         token: str = Field(default="", description="Token für internen Zugriff (Option internal_token der App).",
                            json_schema_extra={"input": {"type": "password"}})
         zeitlimit: int = Field(default=90, description="Sekunden bis zum Abbruch.")
+        mbox_outbox: str = Field(default="/share/mbox/outbox",
+                                 description="Ordner, aus dem smtp-mcp Anhänge liest (SMTP_ATTACHMENT_DIR der App mailbox.org MCP).")
+        gmail_url: str = Field(default="http://be60cb4b-google-workspace-mcp:9080/mcp",
+                               description="Interne Brücke der App Google Workspace MCP. Leer = kein Gmail.")
+        gmail_token: str = Field(default="", description="Token für internen Zugriff der App Google Workspace MCP.",
+                                 json_schema_extra={"input": {"type": "password"}})
+        gmail_absender: str = Field(default="info@hannesbraeu.de",
+                                    description="Absender, der über Gmail statt mailbox.org gesendet wird.")
+        gmail_modelle: str = Field(default="hb-",
+                                   description="Nur Modelle, deren ID mit einem dieser Anfänge beginnt (kommagetrennt), dürfen über Gmail senden.")
 
     def __init__(self):
         self.valves = self.Valves()
 
-    async def _mcp(self, url: str, werkzeug: str, args: dict, muss_enthalten: list) -> dict:
+    async def _mcp(self, url: str, werkzeug: str, args: dict, muss_enthalten: list, token: Optional[str] = None) -> dict:
         """Ein Werkzeug über die Brücke aufrufen. Eine Rückfrage wird nur angenommen, wenn ihr Text
         alle Werte aus muss_enthalten nennt (Empfänger bzw. Quell- und Zielordner)."""
         kopf = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
-        if self.valves.token:
-            kopf["Authorization"] = "Bearer " + self.valves.token
+        token = self.valves.token if token is None else token
+        token = token or token_aus_verbindung(getattr(self, "_anfrage", None), url)
+        if token:
+            kopf["Authorization"] = "Bearer " + token
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.valves.zeitlimit)) as s:
             async with s.post(url, headers=kopf, json={
                 "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -226,6 +274,42 @@ class Tools:
                     elif m.get("id") == 2:
                         return m
         raise RuntimeError("Brücke hat den Aufruf ohne Ergebnis beendet")
+
+    async def _gmail(self, schluessel: str, an: list, cc: list, bcc: list, betreff: str, text: str, anhaenge: list,
+                     in_reply_to: Optional[str], thread_id: Optional[str], __event_emitter__=None) -> str:
+        """Versand über send_gmail_message (Google Workspace MCP); Prüfung im Chat ist schon bestanden."""
+        args: dict[str, Any] = {"to": ", ".join(an), "subject": betreff, "body": text, "body_format": "plain"}
+        if cc:
+            args["cc"] = ", ".join(cc)
+        if bcc:
+            args["bcc"] = ", ".join(bcc)
+        if anhaenge:
+            args["attachments"] = [{"path": a} for a in anhaenge]
+        if thread_id:
+            args["thread_id"] = thread_id
+        if in_reply_to:
+            args["in_reply_to"] = in_reply_to
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": f"Sende über Gmail an {', '.join(an)}", "done": False}})
+        try:
+            antwort = await self._mcp(self.valves.gmail_url, "send_gmail_message", args, [*an, *cc, *bcc], self.valves.gmail_token)
+            if "user_google_email" in str((antwort.get("error") or {}).get("message") or ""):
+                args["user_google_email"] = self.valves.gmail_absender
+                antwort = await self._mcp(self.valves.gmail_url, "send_gmail_message", args, [*an, *cc, *bcc], self.valves.gmail_token)
+        except Exception as e:
+            return f"Nicht gesendet: {e}"
+        finally:
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": "", "done": True}})
+        if antwort.get("error"):
+            return f"Nicht gesendet: {antwort['error'].get('message')}"
+        erg = antwort.get("result") or {}
+        t = " ".join(c.get("text", "") for c in erg.get("content") or [] if isinstance(c, dict))
+        if erg.get("isError"):
+            return f"Nicht gesendet: {t[:600] or 'Fehler ohne Text'}"
+        VERBRAUCHT[schluessel] = t[:120] or "gesendet"
+        mit = f" mit {len(anhaenge)} Anhang/Anhängen" if anhaenge else ""
+        return f"Gesendet von {self.valves.gmail_absender} (Gmail) an {', '.join(an)}{mit}. {t[:300]}"
 
     async def _absender(self, in_reply_to: Optional[str]) -> str:
         """Absender laut imap-mcp (reply_sender): bei Antworten die eingetragene Adresse, an die die Mail
@@ -294,6 +378,7 @@ class Tools:
         uid: Optional[int] = None,
         __messages__: Optional[list] = None,
         __metadata__: Optional[dict] = None,
+        __request__=None,
     ) -> str:
         """
         Verschiebt genau einen verworfenen Mail-Entwurf aus dem Ordner Entwürfe in den Papierkorb (wiederherstellbar).
@@ -306,6 +391,7 @@ class Tools:
         :param an: Empfänger des Entwurfs, z. B. ["name@example.de"]; optional, grenzt die Treffer ein.
         :param uid: UID des Entwurfs im Ordner Entwürfe, wenn mehrere denselben Betreff haben.
         """
+        self._anfrage = __request__
         nachricht = originalnachricht(__metadata__, __messages__ or [])
         if not VERWERFEN_RE.search(nachricht or ""):
             return "Nicht verschoben: David hat in seiner letzten Nachricht nicht gesagt, dass der Entwurf weg soll (z. B. „verwerfen“, „löschen“)."
@@ -339,16 +425,22 @@ class Tools:
         in_reply_to: Optional[str] = None,
         references: Optional[list[str]] = None,
         absender: Optional[str] = None,
+        anhaenge: Optional[list[str]] = None,
+        thread_id: Optional[str] = None,
         __messages__: Optional[list] = None,
         __metadata__: Optional[dict] = None,
+        __model__: Optional[dict] = None,
         __event_emitter__=None,
+        __request__=None,
     ) -> str:
         """
-        Sendet eine Mail oder Antwort von Davids mailbox.org-Adresse. Nur aufrufen, nachdem die Mail
-        vollständig im Chat gezeigt (Von, An, Cc, Betreff, Text) und David mit „ja“/„senden“ (oder „yes“/„send“) geantwortet hat.
-        Absender, Empfänger, Betreff und Text müssen genau so in der vorigen Antwort stehen, sonst wird nicht gesendet.
-        Absender als „Von:“ zeigen: bei Antworten den aus reply_sender (mbox, mit in_reply_to); bei neuen Mails
-        gilt die gezeigte „Von:“-Adresse (eine von Davids Absenderadressen), sonst die Standardadresse.
+        Sendet eine Mail oder Antwort, auch mit Anhängen, von Davids mailbox.org-Adresse oder (nur Hannesbräu-Modelle)
+        vom Hannesbräu-Konto info@hannesbraeu.de über Gmail. Nur aufrufen, nachdem die Mail vollständig im Chat
+        gezeigt (Von, An, Cc, Betreff, Text, Dateinamen der Anhänge) und David mit „ja“/„senden“ (oder „yes“/„send“)
+        geantwortet hat. Absender, Empfänger, Betreff, Text und Dateinamen müssen genau so in der vorigen Antwort
+        stehen, sonst wird nicht gesendet. Absender als „Von:“ zeigen: bei Antworten den aus reply_sender (mbox, mit
+        in_reply_to); bei neuen Mails gilt die gezeigte „Von:“-Adresse, sonst die Standardadresse. „Von:
+        info@hannesbraeu.de“ sendet über Gmail.
         :param an: Empfänger, nur E-Mail-Adressen, z. B. ["name@example.de"].
         :param betreff: Betreff, bei Antworten mit „Re: “.
         :param text: Mailtext (reiner Text), genau wie im Chat gezeigt.
@@ -357,15 +449,29 @@ class Tools:
         :param in_reply_to: Bei Antworten: Message-ID der beantworteten Mail aus get_message.
         :param references: Bei Antworten: References-Liste der beantworteten Mail aus get_message.
         :param absender: Nur bei Antworten, wenn David ausdrücklich eine andere seiner Adressen will; sonst leer lassen.
+        :param anhaenge: Anhänge als absolute Pfade unter /share. mailbox.org: nur aus /share/mbox/outbox/ (vorher dorthin kopieren); Gmail: z. B. /share/hannesbraeu/….
+        :param thread_id: Nur Gmail-Antworten: Thread-ID der beantworteten Mail.
         """
+        self._anfrage = __request__
         an, cc, bcc = list(an or []), list(cc or []), list(bcc or [])
         if not an:
             return "Nicht gesendet: kein Empfänger."
         absender = (absender or "").strip().lower()
         if not absender and not in_reply_to:
             absender = gezeigter_absender(__messages__ or [])  # neue Mail: wie im freigegebenen Entwurf
-        absender = absender or await self._absender(in_reply_to)
-        fehler, schluessel = pruefe_chat(__messages__ or [], an, cc, bcc, betreff, text, __metadata__, absender)
+        anhaenge = [anhaenge] if isinstance(anhaenge, str) else list(anhaenge or [])
+        gmail = bool(self.valves.gmail_url and absender and absender == self.valves.gmail_absender.strip().lower())
+        if gmail:
+            modell = str((__model__ or {}).get("id") or "")
+            erlaubt = [x.strip() for x in self.valves.gmail_modelle.split(",") if x.strip()]
+            if not any(modell.startswith(x) for x in erlaubt):
+                return f"Nicht gesendet: dieses Modell darf nicht von {absender} senden."
+        else:
+            absender = absender or await self._absender(in_reply_to)
+        fehler = pruefe_anhaenge(anhaenge, gmail, self.valves.mbox_outbox)
+        if fehler:
+            return fehler
+        fehler, schluessel = pruefe_chat(__messages__ or [], an, cc, bcc, betreff, text, __metadata__, absender, anhaenge)
         if fehler:
             return fehler
         chat = str((__metadata__ or {}).get("chat_id") or "")
@@ -373,7 +479,12 @@ class Tools:
         if schluessel in VERBRAUCHT:
             return f"Nicht gesendet: diese Freigabe wurde schon verwendet (Message-ID {VERBRAUCHT[schluessel]}). Für einen weiteren Versand erneut fragen."
 
+        if gmail:
+            return await self._gmail(schluessel, an, cc, bcc, betreff, text, anhaenge, in_reply_to, thread_id, __event_emitter__)
+
         args: dict[str, Any] = {"to": an, "body": text}
+        if anhaenge:
+            args["attachments"] = [os.path.basename(a) for a in anhaenge]
         if absender:
             args["from"] = absender
         if cc:
