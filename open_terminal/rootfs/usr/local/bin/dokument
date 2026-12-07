@@ -3,7 +3,7 @@
 
   dokument brief.md                         # Stil und Art aus dem YAML-Kopf, PDF neben der Eingabe
   dokument bericht.md -f pdf,docx,html      # mehrere Formate
-  dokument reise.qmd -a reise --vorschau    # Reisebericht mit Fotos, PNG-Vorschau je Seite
+  dokument reise.qmd -a reise --vorschau    # Reisebericht mit Fotos, PNG-Vorschau je Seite in ~/.cache/vorschau
   dokument brief.md --absender verein       # anderer Absender als ich.yaml
   dokument --liste                          # Stile, Arten, Absender
   (im YAML-Kopf geht statt --absender auch `absender: verein`)
@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 BASIS = Path(os.environ.get("DOKUMENT_BASIS", "/usr/local/share/dokumente"))
@@ -211,11 +212,19 @@ def setzen(q: str, quelle: Path, f: str, stil: str, art: str) -> None:
 
 
 def vorschau(p: Path) -> list[Path]:
+    """PNG je Seite zum Ansehen, nicht neben dem PDF, sondern in ~/.cache/vorschau (VORSCHAU_ORDNER).
+    Ältere Seiten desselben Dokuments und Vorschauen älter als 7 Tage werden dort vorher entfernt."""
     if not shutil.which("pdftoppm"):
         return []
-    stamm = p.with_name(p.stem + "_vorschau")
-    subprocess.run(["pdftoppm", "-r", "80", "-png", str(p), str(stamm)], check=False)
-    return sorted(p.parent.glob(stamm.name + "-*.png"))
+    ordner = Path(os.environ.get("VORSCHAU_ORDNER") or Path.home() / ".cache" / "vorschau")
+    ordner.mkdir(parents=True, exist_ok=True)
+    name = p.stem + "_vorschau-"
+    grenze = time.time() - 7 * 86400
+    for alt in ordner.glob("*.png"):
+        if alt.name.startswith(name) or alt.stat().st_mtime < grenze:
+            alt.unlink(missing_ok=True)
+    subprocess.run(["pdftoppm", "-r", "80", "-png", str(p), str(ordner / name.rstrip("-"))], check=False)
+    return sorted(x for x in ordner.glob("*.png") if x.name.startswith(name))
 
 
 def liste() -> None:
@@ -239,7 +248,7 @@ def main() -> None:
     ap.add_argument("-f", "--format", default="pdf", help="pdf, docx, html, kommagetrennt (Standard pdf)")
     ap.add_argument("-o", "--ausgabe", type=Path, help="Zielordner (Standard: Ordner der Eingabe)")
     ap.add_argument("--absender", help="Name in ~/dokumente/absender/ oder Pfad zu einer YAML-Datei")
-    ap.add_argument("--vorschau", action="store_true", help="PNG je Seite neben dem PDF (zum Ansehen)")
+    ap.add_argument("--vorschau", action="store_true", help="PNG je Seite zum Ansehen, in ~/.cache/vorschau (nicht neben dem PDF)")
     ap.add_argument("--ueberschreiben", action="store_true")
     ap.add_argument("--liste", action="store_true", help="Stile, Arten und Absender zeigen")
     a = ap.parse_args()

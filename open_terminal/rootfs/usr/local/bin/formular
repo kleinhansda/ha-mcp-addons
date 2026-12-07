@@ -34,6 +34,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import os
+import time
 import zipfile
 from pathlib import Path
 
@@ -824,12 +826,20 @@ def pdf_aus_docx(docx: Path, ueberschreiben: bool) -> Path:
     return ziel
 
 
-def vorschau(pdf: Path) -> list[Path]:
+def vorschau(p: Path) -> list[Path]:
+    """PNG je Seite zum Ansehen, nicht neben dem PDF, sondern in ~/.cache/vorschau (VORSCHAU_ORDNER).
+    Ältere Seiten desselben Dokuments und Vorschauen älter als 7 Tage werden dort vorher entfernt."""
     if not shutil.which("pdftoppm"):
         return []
-    stamm = pdf.with_name(pdf.stem + "_vorschau")
-    subprocess.run(["pdftoppm", "-r", "80", "-png", str(pdf), str(stamm)], check=False)
-    return sorted(pdf.parent.glob(stamm.name + "-*.png"))
+    ordner = Path(os.environ.get("VORSCHAU_ORDNER") or Path.home() / ".cache" / "vorschau")
+    ordner.mkdir(parents=True, exist_ok=True)
+    name = p.stem + "_vorschau-"
+    grenze = time.time() - 7 * 86400
+    for alt in ordner.glob("*.png"):
+        if alt.name.startswith(name) or alt.stat().st_mtime < grenze:
+            alt.unlink(missing_ok=True)
+    subprocess.run(["pdftoppm", "-r", "80", "-png", str(p), str(ordner / name.rstrip("-"))], check=False)
+    return sorted(x for x in ordner.glob("*.png") if x.name.startswith(name))
 
 
 def cmd_felder(a):

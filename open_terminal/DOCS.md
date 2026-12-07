@@ -223,7 +223,7 @@ Absender-Muster und Beispiele liegen daneben (nur lesen). Jede Person im Termina
 
 ```bash
 dokument brief.md                              # PDF neben der Eingabe, Absender aus ich.yaml
-dokument bericht.md -f pdf,docx,html --vorschau
+dokument bericht.md -f pdf,docx,html --vorschau   # PNG je Seite in ~/.cache/vorschau
 dokument reise.md                              # Reisebericht mit Fotos
 dokument brief.md --absender verein            # anderer eigener Absender (verein.yaml)
 dokument --liste                               # Stile, Arten, eigene Absender
@@ -295,7 +295,7 @@ bleibt unverändert. Die Werte stehen in einer YAML-Datei, Schlüssel sind die K
 
 ```bash
 formular felder antrag.docx                     # Felder mit Kennung, Art, Beschriftung, Wert
-formular ausfuellen antrag.docx werte.yaml --pdf --vorschau
+formular ausfuellen antrag.docx werte.yaml --pdf --vorschau   # PNG je Seite in ~/.cache/vorschau
 formular ausfuellen antrag.pdf werte.yaml --flach    # PDF-Felder fest in die Seite schreiben
 ```
 

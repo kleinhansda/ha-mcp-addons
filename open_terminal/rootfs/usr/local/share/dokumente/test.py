@@ -51,10 +51,12 @@ with tempfile.TemporaryDirectory() as tmp:
     (a / "brief.md").write_text("---\nart: brief\nempfaenger: [Firma, Weg 1, 12345 Ort]\nbetreff: Test\n---\n\nText.\n")
     r = lauf(["brief.md"], leer, a)
     soll(r.returncode == 1 and "ich.yaml" in r.stderr, "Brief ohne eigenen Absender bricht mit Hinweis auf ich.yaml ab", r)
-    r = lauf(["brief.md", "--vorschau"], eigene, a)
+    vs = t / "vorschau"
+    r = lauf(["brief.md", "--vorschau"], eigene, a, VORSCHAU_ORDNER=str(vs))
     txt = subprocess.run(["pdftotext", str(a / "brief.pdf"), "-"], capture_output=True, text=True).stdout
     soll(r.returncode == 0 and "Max Mustermann" in txt, "Brief nimmt ich.yaml der Person", r)
-    soll((a / "brief_vorschau-1.png").exists(), "Vorschau als PNG")
+    soll((vs / "brief_vorschau-1.png").exists() and not list(a.glob("*.png")),
+         "Vorschau als PNG im Vorschau-Ordner, nicht neben dem PDF")
     r = lauf(["brief.md", "--absender", "verein"], eigene, a)
     txt = subprocess.run(["pdftotext", str(a / "brief_2.pdf"), "-"], capture_output=True, text=True).stdout
     soll(r.returncode == 0 and "Verein Beispiel" in txt, "--absender verein, vorhandenes brief.pdf bleibt (brief_2.pdf)", r)
