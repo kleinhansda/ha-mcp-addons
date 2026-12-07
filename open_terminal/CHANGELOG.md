@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.19.0.1 (2026-12-07)
+
+- **Mehrbenutzer: Administratoren dürfen /share wieder lesen und durchgehen.** Steht /share auf
+  0770 (Besitzer 1000, „andere“ ohne Rechte), scheiterten alle Datei-Werkzeuge des Administrators
+  unter ~/work, etwa Hochladen im Datei-Browser von Open WebUI mit „Upload fehlgeschlagen“
+  (`mkdir -p` als Konto des Administrators, Exit 1). Die App setzt jetzt für Administratoren einen
+  ACL-Eintrag `r-x` auf /share; Nicht-Administratoren behalten nur `--x`.
+
 ## 0.19.0 (2026-12-07)
 
 - Open Terminal 0.18.9 → 0.19.0, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.0)

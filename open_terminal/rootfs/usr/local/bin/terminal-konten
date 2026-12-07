@@ -58,6 +58,10 @@ rechte() { # $1 Konto
   setfacl -m "u:$k:---" "$OPTS" "$DATA/api_key" 2>/dev/null
   if ist_admin "$k"; then
     setfacl -R -m "u:$k:rwX" -m "d:u:$k:rwX" "$DATA/home" 2>/dev/null
+    # /share selbst: lesen und durchgehen. Ohne Eintrag hängt der Zugriff an den Rechten für
+    # "andere"; steht /share auf 0770 (z. B. 2770 mit Besitzer 1000), scheitern alle Datei-Werkzeuge
+    # des Administrators unter ~/work (Hochladen: mkdir -p, Exit 1).
+    setfacl -m "u:$k:r-x" "$SHARE" 2>/dev/null
     while IFS= read -r z; do
       [ -n "$z" ] && [ -e "$z" ] && setfacl -R -m "u:$k:rwX" -m "d:u:$k:rwX" "$z" 2>/dev/null
     done < <(cat "$ZIELE" 2>/dev/null)
