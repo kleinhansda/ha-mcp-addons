@@ -18,6 +18,13 @@ configuration:
     description: >-
       Ordner unter /share, auf den der Server zugreift. /share selbst gibt Zugriff auf die Daten aller
       Apps darunter (Vault, Paperless, Nextcloud …).
+  rueckfrage_werkzeuge:
+    name: Bestätigung vor Werkzeugen
+    description: >-
+      Kommagetrennte Werkzeugnamen. Vor jedem Aufruf über den internen Zugang fragt die App beim Client
+      nach (Werkzeug, Pfad, Ziel) und führt ihn nur nach ausdrücklicher Bestätigung aus; Clients ohne
+      Rückfragen bekommen „Nicht gesendet: nicht bestätigt“, die Datei bleibt unverändert. In Open WebUI
+      erscheint ein Formular im Chat. Gilt nicht für den öffentlichen Zugang. Leer = aus.
   read_only:
     name: Nur lesen
     description: Nur auflisten, lesen, suchen, holen und Vorschau; schreibende Werkzeuge werden gar nicht

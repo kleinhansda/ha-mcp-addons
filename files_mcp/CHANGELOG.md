@@ -3,6 +3,15 @@
 Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.2.5 (2026-12-08)
+
+- **Neu: Option „Bestätigung vor Werkzeugen“ (`rueckfrage_werkzeuge`), Standard `file_trash`.** Vor dem
+  Papierkorb fragt die App über den internen Zugang beim Client nach (in Open WebUI ein Formular im Chat
+  mit Pfad) und verschiebt nur nach ausdrücklicher Bestätigung. Ohne Bestätigung oder bei Clients ohne
+  Rückfragen bleibt die Datei, wo sie ist. Anlass: Ein Modell hatte in einer Schleife einen Chat-Anhang
+  wiederholt in den Papierkorb gelegt. Leer = wie bisher ohne Rückfrage.
+- Die Rückfrage nennt jetzt auch Pfad und Ziel des Aufrufs.
+
 ## 1.2.4 (2026-12-04)
 
 - `file_trash` auf etwas, das schon im Papierkorb liegt (zweiter Aufruf, etwa nach einer verlorenen Antwort),

@@ -34,7 +34,8 @@ Verhalten:
   für Objekte in Listen (Schritte eines Batches).
 - Bestätigung vor Werkzeugen (BRIDGE_CONFIRM_TOOLS="name,…", leer = aus): Vor einem tools/call auf
   eines dieser Werkzeuge (auch über einen Alias) fragt die Brücke selbst per elicitation/create beim
-  Client nach und nennt Werkzeug, Empfänger (to, cc, bcc), Absender und Betreff. Weitergeleitet wird
+  Client nach und nennt Werkzeug, Empfänger (to, cc, bcc), Absender, Betreff sowie Pfad und Ziel
+  (path, destination, z. B. für file_trash). Weitergeleitet wird
   nur bei action "accept" mit "bestaetigt": true. Kann der Client keine Rückfragen (Fähigkeit fehlt,
   kein SSE, keine Sitzung) oder antwortet er nicht innerhalb von BRIDGE_CONFIRM_TIMEOUT Sekunden
   (Standard 300), kommt ein Fehlerergebnis "Nicht gesendet: nicht bestätigt" und die App sieht den
@@ -95,7 +96,7 @@ def bestaetigung_text(name: str, args) -> str:
     zeilen = [f"{name} ausführen? Bitte bestätigen."]
     for k, titel in (("from_email", "Von"), ("to", "An"), ("cc", "Cc"), ("bcc", "Bcc"), ("subject", "Betreff"),
                      ("thread_id", "Antwort im Verlauf"), ("reply_all", "Allen antworten"),
-                     ("forward_message_id", "Weiterleiten")):
+                     ("forward_message_id", "Weiterleiten"), ("path", "Pfad"), ("destination", "Ziel")):
         v = args.get(k)
         if v in (None, "", [], False):
             continue

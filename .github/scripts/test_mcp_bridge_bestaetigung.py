@@ -22,6 +22,17 @@ from pathlib import Path
 
 BRIDGE = Path(sys.argv[1]).resolve()
 
+
+def _bruecke_laden():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mcp_bridge_test", BRIDGE)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+bruecke = _bruecke_laden()
+
 PROBE = r'''
 import json, sys
 gesendet = []
@@ -157,6 +168,8 @@ def main():
             check(all(x in text for x in ("senden", "a@example.com", "c@example.com", "Angebot Fass")),
                   "Rückfrage nennt Werkzeug, An, Cc und Betreff")
             check("Hallo" not in text, "Rückfrage enthält nicht den Mailtext")
+            check("Pfad: dokumente/a.txt" in bruecke.bestaetigung_text("file_trash", {"path": "dokumente/a.txt"}),
+                  "Rückfrage nennt den Pfad (file_trash)")
             schema = frage["params"]["requestedSchema"]
             check(schema["properties"]["bestaetigt"]["type"] == "boolean" and schema["required"] == ["bestaetigt"],
                   "Schema verlangt das Feld bestaetigt (boolean)")

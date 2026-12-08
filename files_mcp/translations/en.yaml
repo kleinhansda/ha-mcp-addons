@@ -17,6 +17,13 @@ configuration:
     description: >-
       Folder under /share the server works in. /share itself exposes the data of all apps below it (vault,
       Paperless, Nextcloud …).
+  rueckfrage_werkzeuge:
+    name: Confirmation before tools
+    description: >-
+      Comma-separated tool names. Before every call via internal access the app asks the client (tool,
+      path, destination) and runs it only after explicit confirmation; clients without elicitation get
+      "Nicht gesendet: nicht bestätigt" and the file stays untouched. Open WebUI shows a form in the chat.
+      Does not apply to public access. Empty = off.
   read_only:
     name: Read only
     description: Only list, read, search, get and preview; writing tools are not offered at all.
