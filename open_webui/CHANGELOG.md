@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.14.0 (2026-12-08)
+
+- Open WebUI 0.13.5 → 0.14.0, [Release-Notes](https://github.com/open-webui/open-webui/releases/tag/v0.14.0)
+- Vor dem Update ein Backup anlegen lassen: Datenbank-Migrationen lassen sich nicht rückgängig machen
+
 ## 0.13.5.3 (2026-12-03)
 
 - **Benachrichtigungen schneller, wenn du nicht da bist.** Open WebUI zählt dich bis 3 Minuten
