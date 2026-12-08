@@ -205,7 +205,8 @@ Schon im Image: numpy, pandas, matplotlib, plotly, LibreOffice (z. B. `soffice -
 - Einzelne Versionen festhalten: unter `python_packages` mit Version, z. B. `pandas==2.2.3`.
 - Von Hand neu installieren oder aktualisieren: `terminal-pakete`.
 - R-Pakete aus `r_packages` werden aus den Quellen kompiliert. Der erste Start kann dann
-  deutlich länger dauern.
+  deutlich länger dauern. Sie landen in `~/R/library` unter `/data/home`; im Mehrbenutzer-Modus
+  sehen alle Konten sie (nur lesen).
 
 ## Vorlagen
 
@@ -222,7 +223,7 @@ Absender-Muster und Beispiele liegen daneben (nur lesen). Jede Person im Termina
 
 ```bash
 dokument brief.md                              # PDF neben der Eingabe, Absender aus ich.yaml
-dokument bericht.md -f pdf,docx,html --vorschau
+dokument bericht.md -f pdf,docx,html --vorschau   # PNG je Seite in ~/.cache/vorschau
 dokument reise.md                              # Reisebericht mit Fotos
 dokument brief.md --absender verein            # anderer eigener Absender (verein.yaml)
 dokument --liste                               # Stile, Arten, eigene Absender
@@ -294,7 +295,7 @@ bleibt unverändert. Die Werte stehen in einer YAML-Datei, Schlüssel sind die K
 
 ```bash
 formular felder antrag.docx                     # Felder mit Kennung, Art, Beschriftung, Wert
-formular ausfuellen antrag.docx werte.yaml --pdf --vorschau
+formular ausfuellen antrag.docx werte.yaml --pdf --vorschau   # PNG je Seite in ~/.cache/vorschau
 formular ausfuellen antrag.pdf werte.yaml --flach    # PDF-Felder fest in die Seite schreiben
 ```
 

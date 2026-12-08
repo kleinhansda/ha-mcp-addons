@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.19.0.2 (2026-12-07)
+
+- **R-Pakete aus `r_packages` werden wieder gefunden.** Die App installierte sie mit
+  `Rscript --vanilla`, das `/etc/R/Renviron.site` nicht liest. Sie landeten deshalb in
+  `~/R/<Plattform>-library/<Version>` statt in `~/R/library`, und `library(kableExtra)` meldete im
+  Terminal „there is no package“. Der nächste Start installiert sie in `~/R/library`. Der alte
+  Ordner bleibt liegen und kann gelöscht werden.
+- Mehrbenutzer: Konten ohne Administratorrechte sehen die R-Pakete der App jetzt auch
+  (`R_LIBS_SITE`, nur lesen). Die Leserechte darauf setzte die App schon.
+- **Vorschaubilder nicht mehr neben dem PDF.** `dokument --vorschau` und `formular --vorschau`
+  legten je Seite eine PNG-Datei in den Ordner des Dokuments, also auch in Ablagen wie
+  /share/dokumente. Die Vorschau landet jetzt in `~/.cache/vorschau`. Dort werden ältere Seiten
+  desselben Dokuments und Vorschauen, die älter als 7 Tage sind, entfernt.
+
 ## 0.19.0.1 (2026-12-07)
 
 - **Mehrbenutzer: Administratoren dürfen /share wieder lesen und durchgehen.** Steht /share auf
