@@ -3,6 +3,12 @@
 Neue Versionen der Apps trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.6.17 (2026-12-09)
+
+- PhotoCraft 0.24.3 → 0.24.4
+- WordCraft 0.20.2 → 0.21.0
+- Craft Anything 0.6.1 → 0.7.0
+
 ## 1.6.16 (2026-12-08)
 
 - PhotoCraft 0.24.2 → 0.24.3

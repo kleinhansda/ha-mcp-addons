@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.0.1 (2026-12-09)
+
+- SearXNG (Web-Suche) auf Stand 2026-12-06 (vorher 2026-12-01), [Änderungen](https://github.com/searxng/searxng/compare/21ec6283bd87...41017942909e)
+
 ## 0.14.0 (2026-12-08)
 
 - Open WebUI 0.13.5 → 0.14.0, [Release-Notes](https://github.com/open-webui/open-webui/releases/tag/v0.14.0)

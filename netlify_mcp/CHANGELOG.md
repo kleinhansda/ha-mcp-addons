@@ -3,6 +3,10 @@
 Neue Versionen trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.3.8 (2026-12-09)
+
+- @netlify/mcp 1.22.1 → 1.23.0
+
 ## 1.3.7 (2026-12-03)
 
 - Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
