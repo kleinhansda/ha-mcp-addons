@@ -1,5 +1,5 @@
 name: Dawarich
-version: "1.24.0"
+version: "1.25.0"
 slug: dawarich
 description: Dawarich (eigene Standort-Zeitleiste, Alternative zu Google Timeline) mit eingebautem PostgreSQL
 url: https://github.com/kleinhansda/ha-addons/tree/main/dawarich

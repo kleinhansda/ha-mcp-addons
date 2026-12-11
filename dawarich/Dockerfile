@@ -3,7 +3,7 @@
 # thomdev-j/dawarich-home-assistant-addon (AGPL-3.0, siehe LICENSE) und sind hier angepasst.
 # DAWARICH_VERSION und version in config.yaml pflegt .github/workflows/update.yml
 # (neue Releases nach bestandenem Test). Eigene Änderungen: vierte Stelle (1.23.0.1).
-ARG DAWARICH_VERSION=1.24.0
+ARG DAWARICH_VERSION=1.25.0
 FROM freikin/dawarich:${DAWARICH_VERSION}
 
 ARG DAWARICH_VERSION

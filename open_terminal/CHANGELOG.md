@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.1 (2026-12-11)
+
+- Open Terminal 0.19.0 → 0.19.1, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.1)
+
 ## 0.19.0.2 (2026-12-07)
 
 - **R-Pakete aus `r_packages` werden wieder gefunden.** Die App installierte sie mit
