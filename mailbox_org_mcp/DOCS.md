@@ -173,6 +173,10 @@ Authentifizierung **Keine**.
   (gesucht über die Message-ID in Posteingang, Gesendet und Archiv), bei eigenen Mails deren Absender,
   sonst den Standard. `reply_sender` liefert dieselbe Wahl fürs Senden; `send_mail`, `reply_mail` und
   `forward_mail` nehmen `from`, aber nur eigene Adressen. Angemeldet wird weiter mit `email`.
+- **Rundmails als Entwurf:** `save_draft` nimmt in `to`, `cc` und `bcc` je bis zu 200 Adressen. Für eine
+  Rundmail die eigene Adresse in `to` und alle anderen in `bcc`, dann sieht niemand die übrigen Adressen.
+  Senden über smtp-mcp bleibt auf `smtp_allowed_recipients` und höchstens 10 Empfänger je Mail begrenzt;
+  die Rundmail verschickst du aus dem Entwurf in deinem Mailprogramm.
 - **Kopie in „Gesendet“:** Beim Versand über SMTP legt mailbox.org keine Kopie ab. Mit `smtp_save_sent`
   (Standard) legt smtp-mcp nach dem Senden genau die gesendete Mail als gelesen in „Gesendet“ ab.
   Scheitert das, bleibt die Mail gesendet; die Antwort und das Protokoll sagen es.
