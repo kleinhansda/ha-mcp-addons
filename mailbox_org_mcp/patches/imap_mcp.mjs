@@ -15,6 +15,9 @@
 //    Anmeldename.
 // 3. Robust: Message-IDs ohne spitze Klammern werden ergänzt; Fehler von save_draft und reply_sender
 //    landen mit der Fehlermeldung (ohne Mailtext) im App-Protokoll.
+// 4. Empfänger: to, cc und bcc nehmen je bis zu 200 Adressen statt 50, damit ein Entwurf für eine
+//    Rundmail (z. B. an einen Jahrgang, alle in Bcc) in einen Entwurf passt. Senden über smtp-mcp bleibt
+//    unverändert begrenzt.
 //
 // Aufruf: node imap_mcp.mjs <pfad zu @ni-c/imap-mcp/dist>
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -294,4 +297,8 @@ patchen(join(dist, 'tools', 'write.js'), schreibWerkzeuge, absenderCode);
 patchen(join(dist, 'tools', 'catalogue.js'), [
     ["    'save_draft',\n", "    'reply_sender',\n    'save_draft',\n"],
 ]);
-console.log('imap_mcp: save_draft mit in_reply_to/references und Absender, reply_sender');
+patchen(join(dist, 'schema.js'), [
+    ["export const addressListParam = z\n    .array(addressParam)\n    .min(1)\n    .max(50)\n",
+        "export const addressListParam = z\n    .array(addressParam)\n    .min(1)\n    .max(200)\n"],
+]);
+console.log('imap_mcp: save_draft mit in_reply_to/references und Absender, reply_sender, bis 200 Empfänger je Feld');

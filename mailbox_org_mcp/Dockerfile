@@ -25,7 +25,7 @@ RUN f="$(find "$(npm root -g)/@ni-c/smtp-mcp" -path '*/mcp-approval/dist/confirm
 # Build-Patches (Muster passt nicht = Build bricht ab):
 # - imap-mcp: save_draft verkettet Antworten auch über die Message-ID (in_reply_to/references), damit der
 #   Entwurf im Verlauf steht, egal in welchem Ordner die Mail liegt; Absender aus MBX_FROM_ADDRESSES,
-#   bei Antworten automatisch passend; neues Werkzeug reply_sender.
+#   bei Antworten automatisch passend; neues Werkzeug reply_sender; to/cc/bcc je bis 200 Adressen.
 # - smtp-mcp: send_mail, reply_mail und forward_mail nehmen from (nur eigene Adressen); nach dem Senden
 #   eine Kopie per IMAP in „Gesendet“ (imapflow aus imap-mcp, Pfad wird beim Build fest eingetragen).
 COPY patches/imap_mcp.mjs patches/smtp_mcp.mjs /tmp/patches/

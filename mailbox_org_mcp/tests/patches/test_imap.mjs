@@ -62,6 +62,15 @@ const draft = (args) => rufen('save_draft', { ...basis, ...args });
 
 check(WRITE_TOOLS.includes('reply_sender'), 'reply_sender im Katalog');
 
+// Rundmail: bis 200 Adressen je Feld (Build-Patch 4)
+const viele = (n, p) => Array.from({ length: n }, (_, i) => `${p}${i}@example.org`);
+let gross = await draft({ to: ['dkleinhans@mailbox.org'], bcc: viele(82, 'jahrgang') });
+check(!gross.schemaFehler && gross.r?.isError !== true && gross.raw !== '', 'save_draft: 82 Empfänger in Bcc');
+gross = await draft({ to: viele(200, 'an') });
+check(!gross.schemaFehler && gross.r?.isError !== true, 'save_draft: 200 Empfänger in An');
+gross = await draft({ to: viele(201, 'an') });
+check(gross.schemaFehler === true && gross.raw === '', 'save_draft: 201 Empfänger abgelehnt');
+
 if (ohne) {
     let e = await draft({ in_reply_to: '<news@x.org>' });
     check(/^From: mail@ddsk\.cloud$/m.test(e.raw), 'ohne Absenderliste: Standard bleibt der Anmeldename');

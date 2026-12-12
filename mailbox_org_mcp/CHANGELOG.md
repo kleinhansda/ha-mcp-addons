@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.3 (2026-12-12)
+
+- **Rundmails als Entwurf:** `save_draft` nimmt in `to`, `cc` und `bcc` je bis zu 200 statt 50 Adressen
+  (Build-Patch von imap-mcp). Eine Rundmail an einen ganzen Jahrgang passt damit in einen Entwurf, mit
+  allen Empfängern in Bcc. Senden über smtp-mcp bleibt wie bisher begrenzt.
+
 ## 0.12.2 (2026-12-03)
 
 - Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients
