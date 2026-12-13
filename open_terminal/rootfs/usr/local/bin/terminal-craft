@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# ArtCraft-Kommandozeilen im Terminal (Option craft_apps): vectorcraft-cli, photocraft-cli, pdfcraft-cli.
+# Lädt jede gewählte App in der Version aus dem Image (/etc/open-terminal/craft-versionen) aus den
+# Releases von storytold, prüft das Archiv gegen SHA256SUMS.txt des Releases und legt nur die
+# Kommandozeile nach $CRAFT_DIR/<app>-<version>/ (bleibt bei Neustarts erhalten, nicht im Backup).
+# Danach ein Link in $CRAFT_BIN. Ältere Versionen und abgewählte Apps werden entfernt.
+# Beim Start ruft run.sh das als root im Hintergrund auf; von Hand: terminal-craft vectorcraft pdfcraft
+# Ohne Argumente werden alle Apps entfernt.
+# Umgebung (für Tests): CRAFT_DIR (/data/craft), CRAFT_BIN (/usr/local/bin),
+# CRAFT_BASE (https://github.com/storytold), CRAFT_VERSIONEN (/etc/open-terminal/craft-versionen).
+set -uo pipefail
+DIR=${CRAFT_DIR:-/data/craft}
+BIN=${CRAFT_BIN:-/usr/local/bin}
+BASE=${CRAFT_BASE:-https://github.com/storytold}
+VERSIONEN=${CRAFT_VERSIONEN:-/etc/open-terminal/craft-versionen}
+log() { echo "[craft] $*"; }
+
+case "$(uname -m)" in
+  x86_64) ARCH=x86_64 ;;
+  aarch64|arm64) ARCH=aarch64 ;;
+  *) log "FEHLER: Architektur $(uname -m) wird nicht unterstützt"; exit 1 ;;
+esac
+[ -r "$VERSIONEN" ] || { log "FEHLER: $VERSIONEN fehlt"; exit 1; }
+mkdir -p "$DIR"
+chmod 755 "$DIR"
+gewaehlt=" $* "
+fehler=0
+
+# Zeilen: <app> <version> <asset-name> <pfad der Kommandozeile im Archiv>
+while read -r app version asset inner; do
+  case "$app" in ''|\#*) continue ;; esac
+  cli=$(basename "$inner")
+  ordner="$DIR/$app-$version"
+  ziel="$ordner/$cli"
+  if [[ "$gewaehlt" != *" $app "* ]]; then
+    if [ -L "$BIN/$cli" ] && [[ "$(readlink "$BIN/$cli")" == "$DIR/"* ]]; then rm -f "$BIN/$cli"; fi
+    for alt in "$DIR/$app"-[0-9]*; do
+      [ -e "$alt" ] && rm -rf "$alt" && log "$app entfernt (abgewählt): $(basename "$alt")"
+    done
+    continue
+  fi
+  if [ ! -x "$ziel" ]; then
+    name="$asset-$version-linux-$ARCH.tar.gz"
+    url="$BASE/$app/releases/download/v$version"
+    tmp=$(mktemp -d)
+    log "$app $version: lade $name"
+    if curl -fsSL --retry 3 --retry-delay 10 -o "$tmp/$name" "$url/$name" \
+      && curl -fsSL --retry 3 --retry-delay 10 -o "$tmp/sums" "$url/SHA256SUMS.txt" \
+      && grep -q " $name\$" "$tmp/sums" \
+      && (cd "$tmp" && grep " $name\$" sums | sha256sum -c - >/dev/null) \
+      && tar xzf "$tmp/$name" -C "$tmp" --no-same-owner "${name%.tar.gz}/$inner" \
+      && mkdir -p "$ordner" \
+      && mv "$tmp/${name%.tar.gz}/$inner" "$ziel.neu" \
+      && chmod 755 "$ziel.neu" \
+      && mv "$ziel.neu" "$ziel"; then
+      log "$app $version: Prüfsumme stimmt, installiert"
+    else
+      log "FEHLER: $app $version nicht installiert (Download, Prüfsumme oder Archiv)"
+      rm -rf "$tmp" "$ziel.neu"
+      fehler=1
+      continue
+    fi
+    rm -rf "$tmp"
+  fi
+  chmod 755 "$ordner"
+  ln -sfn "$ziel" "$BIN/$cli"
+  for alt in "$DIR/$app"-[0-9]*; do
+    [ "$alt" = "$ordner" ] || { [ -e "$alt" ] && rm -rf "$alt" && log "$app: alte Version $(basename "$alt") entfernt"; }
+  done
+  log "$app $version bereit: $cli"
+done < "$VERSIONEN"
+exit "$fehler"

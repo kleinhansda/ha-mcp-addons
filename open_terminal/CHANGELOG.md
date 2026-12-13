@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.19.1.1 (2026-12-13)
+
+- **VectorCraft, PhotoCraft und PdfCraft im Terminal** (neue Option `craft_apps`, Standard: keine).
+  Die gewählten Kommandozeilen `vectorcraft-cli`, `photocraft-cli` und `pdfcraft-cli` lädt die App
+  beim Start im Hintergrund in derselben Version wie ArtCraft MCP, prüft sie gegen die Prüfsummen des
+  Releases und legt sie nach `/data/craft` (nicht im Backup). Sie laufen ohne Fenster mit den
+  Schreibrechten des Terminals, z. B. für Etiketten unter `/share/hannesbraeu`. Abwählen entfernt sie.
+- Schriften aus `/share/fonts` und `~/work/fonts` findet jetzt jedes Programm im Terminal über
+  fontconfig, nicht nur `etikett`.
+
 ## 0.19.1 (2026-12-11)
 
 - Open Terminal 0.19.0 → 0.19.1, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.1)

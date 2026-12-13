@@ -26,6 +26,14 @@ configuration:
   python_packages:
     name: Weitere Python-Pakete
     description: Je Eintrag ein Paket, wie bei pip, z. B. rembg oder pandas==2.2.3 (mit Version = festgehalten).
+  craft_apps:
+    name: ArtCraft-Kommandozeilen
+    description: >-
+      vectorcraft-cli (Vektorgrafik, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (Bildbearbeitung, .pcraft/.psd)
+      und pdfcraft-cli (PDF) im Terminal, ohne Fenster: info, convert und run (Befehlsliste als JSON).
+      Werden beim Start im Hintergrund in derselben Version wie bei ArtCraft MCP geladen, gegen die Prüfsummen
+      des Releases geprüft und in /data/craft abgelegt (nicht im Backup). Dateien und Schriften wie im
+      Terminal, z. B. /share/hannesbraeu und /share/fonts. Abwählen entfernt die App wieder.
   update_packages:
     name: Pakete bei jedem Start aktualisieren
     description: >-

@@ -2,7 +2,8 @@
 """Prüft die neuesten Releases aller MCP-Server, von mcp-auth-proxy, Open WebUI und Open Terminal.
 
 Quellen und wo ihre Version steht:
-  storytold/vectorcraft, photocraft, pdfcraft,  artcraft_mcp/Dockerfile (ARG …_VERSION)
+  storytold/vectorcraft, photocraft, pdfcraft,  artcraft_mcp/Dockerfile (ARG …_VERSION); die ersten drei
+                                               auch open_terminal/Dockerfile (Option craft_apps)
     cadcraft, wordcraft, deckcraft, gridcraft,
     figcraft, craft-anything
   github/github-mcp-server                     github_mcp/Dockerfile (ARG GITHUB_MCP_VERSION)
@@ -115,6 +116,10 @@ class Repo:
         self.changes[addon].append(msg)
 
 
+TERMINAL_DOCKERFILE = "open_terminal/Dockerfile"
+TERMINAL_CRAFT = {"VECTORCRAFT_VERSION", "PHOTOCRAFT_VERSION", "PDFCRAFT_VERSION"}
+
+
 def check_storytold(r: Repo) -> None:
     rel = "artcraft_mcp/Dockerfile"
     docker = r.read(rel)
@@ -130,6 +135,12 @@ def check_storytold(r: Repo) -> None:
             continue
         docker = set_arg(docker, arg, new)
         r.note("artcraft_mcp", f"{label} {old} → {new}")
+        # Open Terminal lädt vectorcraft-, photocraft- und pdfcraft-cli in derselben Version (craft_apps)
+        if arg in TERMINAL_CRAFT:
+            terminal = r.read(TERMINAL_DOCKERFILE)
+            if read_arg(terminal, arg) != new:
+                r.write(TERMINAL_DOCKERFILE, set_arg(terminal, arg, new))
+                r.note("open_terminal", f"{label}-Kommandozeile (craft_apps) {read_arg(terminal, arg)} → {new}")
     r.write(rel, docker)
 
 
