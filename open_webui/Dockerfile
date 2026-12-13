@@ -19,7 +19,7 @@ LABEL \
 # SearXNG als private Suchmaschine für die Web-Suche, nur auf 127.0.0.1 erreichbar.
 # Eigenes venv, damit sich die Pakete nicht mit denen von Open WebUI beißen. SearXNG hat
 # keine Releases; gepinnt wird ein Commit, aktualisiert wird von Hand.
-ARG SEARXNG_COMMIT=41017942909eb759cf3f0ed820d7b8001582ef0a
+ARG SEARXNG_COMMIT=24d2ed53d4df3d2693700beae5c2db3a610e67e3
 RUN set -eux; \
   mkdir -p /opt/searxng; \
   curl -fsSL "https://github.com/searxng/searxng/archive/${SEARXNG_COMMIT}.tar.gz" | tar -xz -C /opt/searxng; \
