@@ -139,16 +139,18 @@ RUN site=$(python3 -c 'import open_terminal, os; print(os.path.dirname(os.path.d
   && OT_SCHUTZ=1 python3 -c 'import open_terminal.utils.user_isolation as u; assert u._allocate_uid._ot_schutz and u._allocate_uid("neu", {}) >= 20000' \
   && python3 -c 'import open_terminal.utils.fs as f; assert not getattr(f.UserFS, "_ot_schutz", False)'
 
-# ArtCraft-Kommandozeilen (Option craft_apps): Versionen wie bei ArtCraft MCP, gepflegt von
-# .github/scripts/update_versions.py. Geladen werden sie erst beim Start und nur die gewählten
-# (/usr/local/bin/terminal-craft, nach /data/craft), damit das Image nicht um ~420 MB wächst.
+# ArtCraft-Kommandozeilen (Option craft_apps): Versionen wie bei ArtCraft MCP (LightCraft nur hier),
+# gepflegt von .github/scripts/update_versions.py. Geladen werden sie erst beim Start und nur die
+# gewählten (/usr/local/bin/terminal-craft, nach /data/craft), damit das Image nicht um ~550 MB wächst.
 ARG VECTORCRAFT_VERSION=0.25.3
 ARG PHOTOCRAFT_VERSION=0.24.6
 ARG PDFCRAFT_VERSION=0.23.2
+ARG LIGHTCRAFT_VERSION=0.22.0
 RUN printf '%s\n' \
     "vectorcraft ${VECTORCRAFT_VERSION} vectorcraft bin/vectorcraft-cli" \
     "photocraft ${PHOTOCRAFT_VERSION} photocraft bin/photocraft-cli" \
     "pdfcraft ${PDFCRAFT_VERSION} pdfcraft-cli pdfcraft-cli" \
+    "lightcraft ${LIGHTCRAFT_VERSION} lightcraft bin/lightcraft-cli" \
     > /etc/open-terminal/craft-versionen
 
 RUN chmod 755 /run.sh /usr/local/bin/terminal-pakete /usr/local/bin/terminal-konten /usr/local/bin/terminal-craft \

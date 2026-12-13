@@ -6,6 +6,7 @@ Quellen und wo ihre Version steht:
                                                auch open_terminal/Dockerfile (Option craft_apps)
     cadcraft, wordcraft, deckcraft, gridcraft,
     figcraft, craft-anything
+  storytold/lightcraft                         open_terminal/Dockerfile (Option craft_apps)
   github/github-mcp-server                     github_mcp/Dockerfile (ARG GITHUB_MCP_VERSION)
   @netlify/mcp (npm)                           netlify_mcp/package.json + package-lock.json
   sigbit/mcp-auth-proxy                        jedes Dockerfile (ARG PROXY_VERSION, PROXY_SHA256_*)
@@ -118,6 +119,10 @@ class Repo:
 
 TERMINAL_DOCKERFILE = "open_terminal/Dockerfile"
 TERMINAL_CRAFT = {"VECTORCRAFT_VERSION", "PHOTOCRAFT_VERSION", "PDFCRAFT_VERSION"}
+# Kommandozeilen nur für Open Terminal (craft_apps), nicht in ArtCraft MCP
+TERMINAL_ONLY = [
+    ("storytold/lightcraft", "LIGHTCRAFT_VERSION", "lightcraft", "LightCraft"),
+]
 
 
 def check_storytold(r: Repo) -> None:
@@ -142,6 +147,19 @@ def check_storytold(r: Repo) -> None:
                 r.write(TERMINAL_DOCKERFILE, set_arg(terminal, arg, new))
                 r.note("open_terminal", f"{label}-Kommandozeile (craft_apps) {read_arg(terminal, arg)} → {new}")
     r.write(rel, docker)
+    for repo, arg, pkg, label in TERMINAL_ONLY:
+        terminal = r.read(TERMINAL_DOCKERFILE)
+        new = latest_release(repo)["tag_name"].lstrip("v")
+        old = read_arg(terminal, arg)
+        if new == old:
+            continue
+        sums = http_get(f"https://github.com/{repo}/releases/download/v{new}/SHA256SUMS.txt").decode()
+        missing = [a for a in ("aarch64", "x86_64") if f"  {pkg}-{new}-linux-{a}.tar.gz" not in sums]
+        if missing:
+            print(f"{label} {new}: Pakete fehlen für {', '.join(missing)}, bleibt bei {old}")
+            continue
+        r.write(TERMINAL_DOCKERFILE, set_arg(terminal, arg, new))
+        r.note("open_terminal", f"{label}-Kommandozeile (craft_apps) {old} → {new}")
 
 
 def check_github_mcp(r: Repo) -> None:

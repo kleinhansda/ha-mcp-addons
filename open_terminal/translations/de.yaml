@@ -29,11 +29,13 @@ configuration:
   craft_apps:
     name: ArtCraft-Kommandozeilen
     description: >-
-      vectorcraft-cli (Vektorgrafik, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (Bildbearbeitung, .pcraft/.psd)
-      und pdfcraft-cli (PDF) im Terminal, ohne Fenster: info, convert und run (Befehlsliste als JSON).
-      Werden beim Start im Hintergrund in derselben Version wie bei ArtCraft MCP geladen, gegen die Prüfsummen
-      des Releases geprüft und in /data/craft abgelegt (nicht im Backup). Dateien und Schriften wie im
-      Terminal, z. B. /share/hannesbraeu und /share/fonts. Abwählen entfernt die App wieder.
+      vectorcraft-cli (Vektorgrafik, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (Bildbearbeitung mit
+      Ebenen, .pcraft/.psd), pdfcraft-cli (PDF) und lightcraft-cli (Fotos und RAW entwickeln: Belichtung,
+      Begradigen, Perspektive, Retusche, Export) im Terminal, ohne Fenster; jede mit einer Befehlsliste
+      als JSON (commands, run). Werden beim Start im Hintergrund geladen (VectorCraft, PhotoCraft und
+      PdfCraft in derselben Version wie bei ArtCraft MCP), gegen die Prüfsummen des Releases geprüft und
+      in /data/craft abgelegt (nicht im Backup). Dateien und Schriften wie im Terminal, z. B. /share/hannesbraeu
+      und /share/fonts. Abwählen entfernt die App wieder.
   update_packages:
     name: Pakete bei jedem Start aktualisieren
     description: >-
