@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034  # check() wertet die Bedingung mit eval aus, rc nutzt sie
+# Test von /usr/local/bin/terminal-craft (Option craft_apps) mit nachgebauten Releases über einen
+# lokalen HTTP-Server: Laden mit Prüfsumme, Link, Wiederholung ohne Download, neue Version ersetzt die
+# alte, falsche Prüfsumme, Abwählen entfernt.
+set -euo pipefail
+hier="$(cd "$(dirname "$0")" && pwd)"
+skript="$hier/../../rootfs/usr/local/bin/terminal-craft"
+tmp="$(mktemp -d)"
+trap 'kill "$server" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+case "$(uname -m)" in x86_64) A=x86_64 ;; aarch64|arm64) A=aarch64 ;; esac
+fehler=0
+check() { if eval "$1"; then echo "ok   $2"; else echo "FEHL $2"; fehler=$((fehler + 1)); fi; }
+
+# release <app> <version> <asset> <inner> [kaputt]: Archiv mit einer Mini-Kommandozeile und SHA256SUMS.txt
+release() {
+  local app=$1 v=$2 inner=$4 d="$tmp/www/$1/releases/download/v$2" n="$3-$2-linux-$A"
+  mkdir -p "$d" "$tmp/bau/$n/$(dirname "$inner")"
+  printf '#!/bin/sh\necho "%s %s"\n' "$app" "$v" > "$tmp/bau/$n/$inner"
+  chmod 755 "$tmp/bau/$n/$inner"
+  tar czf "$d/$n.tar.gz" -C "$tmp/bau" "$n"
+  (cd "$d" && sha256sum "$n.tar.gz" > SHA256SUMS.txt)
+  [ "${5:-}" = kaputt ] && echo "kaputt" >> "$d/$n.tar.gz"
+  return 0
+}
+release vectorcraft 1.0.0 vectorcraft bin/vectorcraft-cli
+release vectorcraft 1.1.0 vectorcraft bin/vectorcraft-cli
+release pdfcraft 2.0.0 pdfcraft-cli pdfcraft-cli
+release photocraft 3.0.0 photocraft bin/photocraft-cli kaputt
+
+port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')
+python3 -m http.server "$port" --bind 127.0.0.1 --directory "$tmp/www" >/dev/null 2>&1 &
+server=$!
+for _ in $(seq 50); do curl -fs "http://127.0.0.1:$port/" >/dev/null && break; sleep 0.1; done
+
+export CRAFT_DIR="$tmp/craft" CRAFT_BIN="$tmp/bin" CRAFT_BASE="http://127.0.0.1:$port" CRAFT_VERSIONEN="$tmp/versionen"
+mkdir -p "$CRAFT_BIN"
+versionen() { printf '%s\n' "# app version asset inner" \
+  "vectorcraft $1 vectorcraft bin/vectorcraft-cli" \
+  "photocraft 3.0.0 photocraft bin/photocraft-cli" \
+  "pdfcraft 2.0.0 pdfcraft-cli pdfcraft-cli" > "$CRAFT_VERSIONEN"; }
+
+versionen 1.0.0
+rc=0; bash "$skript" vectorcraft pdfcraft > "$tmp/log1" 2>&1 || rc=$?
+check '[ "$rc" = 0 ]' "Laden: Exit 0"
+check '[ "$("$CRAFT_BIN/vectorcraft-cli")" = "vectorcraft 1.0.0" ]' "vectorcraft-cli verlinkt und lauffähig"
+check '[ "$("$CRAFT_BIN/pdfcraft-cli")" = "pdfcraft 2.0.0" ]' "pdfcraft-cli (Archiv ohne bin/) verlinkt"
+check '[ ! -e "$CRAFT_BIN/photocraft-cli" ]' "nicht gewählte App nicht geladen"
+check '[ "$(stat -c %a "$CRAFT_DIR/vectorcraft-1.0.0")" = 755 ] && [ "$(stat -c %a "$CRAFT_DIR/vectorcraft-1.0.0/vectorcraft-cli")" = 755 ]' "Rechte 755 für alle Konten"
+
+rm -f "$CRAFT_BIN"/*-cli
+bash "$skript" vectorcraft pdfcraft > "$tmp/log2" 2>&1
+check '! grep -q "lade" "$tmp/log2" && [ -x "$CRAFT_BIN/vectorcraft-cli" ]' "Neustart: kein Download, Link wieder da"
+
+versionen 1.1.0
+bash "$skript" vectorcraft pdfcraft > "$tmp/log3" 2>&1
+check '[ "$("$CRAFT_BIN/vectorcraft-cli")" = "vectorcraft 1.1.0" ] && [ ! -e "$CRAFT_DIR/vectorcraft-1.0.0" ]' "neue Version ersetzt die alte"
+
+rc=0; bash "$skript" vectorcraft pdfcraft photocraft > "$tmp/log4" 2>&1 || rc=$?
+check '[ "$rc" != 0 ] && grep -q "FEHLER: photocraft" "$tmp/log4" && [ ! -e "$CRAFT_BIN/photocraft-cli" ] && [ ! -e "$CRAFT_DIR/photocraft-3.0.0" ]' "falsche Prüfsumme: nichts installiert, Exit ungleich 0"
+check '[ -x "$CRAFT_BIN/vectorcraft-cli" ]' "Fehler bei einer App lässt die anderen stehen"
+
+ln -s /bin/true "$CRAFT_BIN/pdfcraft-cli.fremd"
+bash "$skript" vectorcraft > "$tmp/log5" 2>&1
+check '[ ! -e "$CRAFT_BIN/pdfcraft-cli" ] && [ ! -e "$CRAFT_DIR/pdfcraft-2.0.0" ] && [ -L "$CRAFT_BIN/pdfcraft-cli.fremd" ]' "Abwählen entfernt Link und Dateien, fremde Links bleiben"
+bash "$skript" > "$tmp/log6" 2>&1
+check '[ -z "$(ls "$CRAFT_DIR")" ] && [ ! -e "$CRAFT_BIN/vectorcraft-cli" ]' "ohne Auswahl ist alles entfernt"
+
+if [ "$fehler" = 0 ]; then echo 'alle Prüfungen bestanden'; else echo "$fehler Fehler"; fi
+exit "$fehler"

@@ -61,6 +61,8 @@ jobs:
         run: bash mailbox_org_mcp/tests/webdav/run.sh
       - name: mailbox.org MCP – Build-Patches imap-mcp/smtp-mcp (Verlauf, Absender)
         run: bash mailbox_org_mcp/tests/patches/run.sh
+      - name: Open Terminal craft_apps (terminal-craft)
+        run: bash open_terminal/tests/craft/run.sh
 
   build:
     needs: common

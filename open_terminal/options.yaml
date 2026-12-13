@@ -65,6 +65,25 @@ entries:
   en:
     name: Additional Python packages
     description: One package per entry, as for pip, e.g. rembg or pandas==2.2.3 (with version = pinned).
+- key: craft_apps
+  default: []
+  schema: ["list(vectorcraft|photocraft|pdfcraft)?"]
+  de:
+    name: ArtCraft-Kommandozeilen
+    description: >-
+      vectorcraft-cli (Vektorgrafik, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (Bildbearbeitung,
+      .pcraft/.psd) und pdfcraft-cli (PDF) im Terminal, ohne Fenster: info, convert und run (Befehlsliste als
+      JSON). Werden beim Start im Hintergrund in derselben Version wie bei ArtCraft MCP geladen, gegen die
+      Prüfsummen des Releases geprüft und in /data/craft abgelegt (nicht im Backup). Dateien und Schriften
+      wie im Terminal, z. B. /share/hannesbraeu und /share/fonts. Abwählen entfernt die App wieder.
+  en:
+    name: ArtCraft command lines
+    description: >-
+      vectorcraft-cli (vector graphics, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (image editing,
+      .pcraft/.psd) and pdfcraft-cli (PDF) in the terminal, without a window: info, convert and run (command
+      list as JSON). Downloaded in the background at start in the same version as in ArtCraft MCP, checked
+      against the release checksums and stored in /data/craft (not in the backup). Files and fonts as in the
+      terminal, e.g. /share/hannesbraeu and /share/fonts. Deselecting removes the app again.
 - key: update_packages
   default: true
   schema: bool

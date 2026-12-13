@@ -125,6 +125,14 @@ if [ -n "$GRUPPEN$EXTRA$RPAKETE" ]; then
   setsid runuser -u user -- env HOME=/home/user PAKET_GRUPPEN="$GRUPPEN" PAKET_EXTRA="$EXTRA" \
     PAKET_UPDATE="$UPDATE" R_PAKETE="$RPAKETE" /usr/local/bin/terminal-pakete </dev/null &
 fi
+# ArtCraft-Kommandozeilen (Option craft_apps): laden, prüfen und verlinken im Hintergrund, abgewählte
+# entfernen (/usr/local/bin/terminal-craft). Bereits geladene sind nach Sekunden wieder verlinkt.
+CRAFT=$(jq -r '.craft_apps // [] | join(" ")' "$OPTIONS")
+if [ -n "$CRAFT" ] || [ -d "$DATA/craft" ]; then
+  [ -n "$CRAFT" ] && log "ArtCraft-Kommandozeilen im Hintergrund: $CRAFT (Fortschritt: [craft])"
+  # shellcheck disable=SC2086
+  CRAFT_DIR="$DATA/craft" setsid /usr/local/bin/terminal-craft $CRAFT </dev/null &
+fi
 # Sitzungen des Terminals erben PATH: Python aus ~/.venv zuerst (auch bevor es fertig ist)
 export PATH="/home/user/.venv/bin:$PATH" VIRTUAL_ENV=/home/user/.venv
 

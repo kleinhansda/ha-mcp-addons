@@ -154,6 +154,7 @@ das Terminal nicht ändern darf.
 | `api_key` | Leer = beim ersten Start erzeugt und in `/data/api_key` gespeichert. Eigener Wert möglich; dann in Open WebUI denselben eintragen |
 | `work_dir` | Arbeitsordner unter `/share`, im Terminal als `~/work`. Leer = kein Link |
 | `writable_dirs` | Ordner relativ zu `/share`, in die das Terminal zusätzlich schreiben darf, siehe [Pfade und Schreibrechte](#pfade-und-schreibrechte) |
+| `craft_apps` | ArtCraft-Kommandozeilen `vectorcraft-cli`, `photocraft-cli`, `pdfcraft-cli`, siehe [Grafik, Fotos und PDF ohne Fenster](#grafik-fotos-und-pdf-ohne-fenster-craft_apps) |
 | `multi_user`, `admin_users`, `family_dir` | Mehrbenutzer, siehe [Mehrbenutzer](#mehrbenutzer-familie) |
 | `coding_agents` | Coding-Agenten, die Open WebUI im Terminal starten darf (z. B. `claude-code`, `codex`; jeder braucht ein Konto beim Anbieter). Leer = keine; Open Terminal fragt dann auch keine Modelle ab |
 | `webdav` | WebDAV-Ziel für rclone, siehe [WebDAV](#webdav-nur-administratoren) |
@@ -168,7 +169,9 @@ oder `npm` nachinstallierte Pakete bleiben bei Updates erhalten und sind im Back
 ohne `.cache`, `.npm` und `.venv`. Die Python-Umgebung `~/.venv` baut die App nach dem
 Zurückspielen beim Start aus den Optionen `python_bundles` und `python_packages` neu auf; von Hand
 per `uv pip install` hinzugefügte Pakete dauerhaft in `python_packages` eintragen. Mit
-`sudo apt install` installierte Pakete gehen beim Update verloren.
+`sudo apt install` installierte Pakete gehen beim Update verloren. Die ArtCraft-Kommandozeilen
+(`craft_apps`) liegen in `/data/craft` und sind nicht im Backup; nach dem Zurückspielen lädt die App
+sie beim Start neu.
 
 ## Updates
 
@@ -362,6 +365,43 @@ Das Barcode-Feld ist das Rechteck `rect592` (bzw. das erste Rechteck in der Grup
 mit `--feld`. Vorhandene Bögen und Word-Dateien werden nur mit `--force` ersetzt; die alte Fassung
 bleibt dann mit Zeitstempel daneben liegen. Schriften im Etikett müssen unter `/share/fonts` oder
 `~/work/fonts` liegen, wenn das SVG Text statt Pfaden enthält.
+
+## Grafik, Fotos und PDF ohne Fenster (`craft_apps`)
+
+Mit der Option `craft_apps` lädt die App die Kommandozeilen von VectorCraft, PhotoCraft und PdfCraft
+ins Terminal. Sie laufen ohne Fenster, lesen und schreiben dieselben Dateien wie das Terminal (mit
+dessen Schreibrechten) und nehmen Schriften aus `/share/fonts` und `~/work/fonts`. Ein Modell
+arbeitet damit direkt im Terminal, ohne den Umweg über die App ArtCraft MCP.
+
+| Befehl | Wofür |
+|---|---|
+| `vectorcraft-cli` | Vektorgrafik: `.vectorcraft`, `.svg`, `.pdf`, `.ai`, `.eps`, `.dxf` u. a. |
+| `photocraft-cli` | Bildbearbeitung mit Ebenen: `.pcraft`, `.psd`, `.png`, `.jpg`, `.tif`, `.webp` |
+| `pdfcraft-cli` | PDF: Infos, Text, Seiten rendern, zusammenfügen, teilen, bearbeiten |
+
+```bash
+vectorcraft-cli info etikett.vectorcraft            # Objekte, Schriften (fehlende?), Warnungen als JSON
+vectorcraft-cli commands > befehle.json             # Katalog aller Befehle mit Parametern
+vectorcraft-cli run --in etikett.vectorcraft --commands schritte.json \
+  --export etikett.vectorcraft --export /tmp/vorschau.png --ppi 150
+vectorcraft-cli convert logo.svg logo.pdf
+photocraft-cli info foto.psd
+pdfcraft-cli render plan.pdf --page 1 --dpi 100 --out /tmp/seite1.png
+```
+
+`run` öffnet die Datei, führt die Befehle der Reihe nach aus (`schritte.json` als JSON-Liste von
+`{"command": "document.find", "params": {...}}`, z. B. `document.find`, `layer.delete`,
+`clipboard.importSvg`, `object.transform`) und schreibt jedes `--export` im Format seiner Endung.
+Jeder Schritt gibt ein JSON-Ergebnis aus. Zwischen zwei Aufrufen bleibt nichts offen: Was erhalten
+bleiben soll, gehört als `--export <datei>.vectorcraft` in denselben Aufruf. Vor Änderungen an einer
+bestehenden Datei eine Kopie anlegen. Vorschauen nach `/tmp` oder `~/.cache/vorschau` schreiben, nicht
+neben die Datei.
+
+Die Programme werden beim Start im Hintergrund in derselben Version wie in ArtCraft MCP geladen,
+gegen die Prüfsummen des Releases geprüft und nach `/data/craft` gelegt (zusammen gut 400 MB,
+nur die gewählten). Fortschritt und Fehler stehen im App-Protokoll unter `[craft]`. Ist eine
+Kommandozeile kurz nach dem Start noch nicht da, läuft der Download noch. Von Hand (als root):
+`terminal-craft vectorcraft photocraft pdfcraft`.
 
 ## Werkzeuge für Open WebUI prüfen (`werkzeug-pruefen`)
 

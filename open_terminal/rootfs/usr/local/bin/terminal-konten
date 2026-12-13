@@ -50,9 +50,10 @@ rechte() { # $1 Konto
   local k=$1 h e
   h=$(home_von "$k")
   usermod -aG "$k" user 2>/dev/null || true   # Open Terminal liest Dateien als "user"
-  # Python-/R-Pakete aus dem Home von user (~/.venv, ~/R) für alle lesbar, sonst nichts davon
+  # Python-/R-Pakete aus dem Home von user (~/.venv, ~/R) und die ArtCraft-Kommandozeilen
+  # (/data/craft) für alle lesbar, sonst nichts davon
   setfacl -m "u:$k:--x" "$DATA" "$DATA/home" 2>/dev/null
-  for e in "$DATA/home/.venv" "$DATA/home/R"; do
+  for e in "$DATA/home/.venv" "$DATA/home/R" "$DATA/craft"; do
     [ -e "$e" ] && setfacl -R -m "u:$k:rX" -m "d:u:$k:rX" "$e" 2>/dev/null
   done
   setfacl -m "u:$k:---" "$OPTS" "$DATA/api_key" 2>/dev/null
