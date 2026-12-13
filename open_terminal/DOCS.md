@@ -154,7 +154,7 @@ das Terminal nicht ändern darf.
 | `api_key` | Leer = beim ersten Start erzeugt und in `/data/api_key` gespeichert. Eigener Wert möglich; dann in Open WebUI denselben eintragen |
 | `work_dir` | Arbeitsordner unter `/share`, im Terminal als `~/work`. Leer = kein Link |
 | `writable_dirs` | Ordner relativ zu `/share`, in die das Terminal zusätzlich schreiben darf, siehe [Pfade und Schreibrechte](#pfade-und-schreibrechte) |
-| `craft_apps` | ArtCraft-Kommandozeilen `vectorcraft-cli`, `photocraft-cli`, `pdfcraft-cli`, siehe [Grafik, Fotos und PDF ohne Fenster](#grafik-fotos-und-pdf-ohne-fenster-craft_apps) |
+| `craft_apps` | ArtCraft-Kommandozeilen `vectorcraft-cli`, `photocraft-cli`, `pdfcraft-cli`, `lightcraft-cli`, siehe [Grafik, Fotos und PDF ohne Fenster](#grafik-fotos-und-pdf-ohne-fenster-craft_apps) |
 | `multi_user`, `admin_users`, `family_dir` | Mehrbenutzer, siehe [Mehrbenutzer](#mehrbenutzer-familie) |
 | `coding_agents` | Coding-Agenten, die Open WebUI im Terminal starten darf (z. B. `claude-code`, `codex`; jeder braucht ein Konto beim Anbieter). Leer = keine; Open Terminal fragt dann auch keine Modelle ab |
 | `webdav` | WebDAV-Ziel für rclone, siehe [WebDAV](#webdav-nur-administratoren) |
@@ -368,8 +368,8 @@ bleibt dann mit Zeitstempel daneben liegen. Schriften im Etikett müssen unter `
 
 ## Grafik, Fotos und PDF ohne Fenster (`craft_apps`)
 
-Mit der Option `craft_apps` lädt die App die Kommandozeilen von VectorCraft, PhotoCraft und PdfCraft
-ins Terminal. Sie laufen ohne Fenster, lesen und schreiben dieselben Dateien wie das Terminal (mit
+Mit der Option `craft_apps` lädt die App die Kommandozeilen von VectorCraft, PhotoCraft, PdfCraft
+und LightCraft ins Terminal. Sie laufen ohne Fenster, lesen und schreiben dieselben Dateien wie das Terminal (mit
 dessen Schreibrechten) und nehmen Schriften aus `/share/fonts` und `~/work/fonts`. Ein Modell
 arbeitet damit direkt im Terminal, ohne den Umweg über die App ArtCraft MCP.
 
@@ -378,6 +378,7 @@ arbeitet damit direkt im Terminal, ohne den Umweg über die App ArtCraft MCP.
 | `vectorcraft-cli` | Vektorgrafik: `.vectorcraft`, `.svg`, `.pdf`, `.ai`, `.eps`, `.dxf` u. a. |
 | `photocraft-cli` | Bildbearbeitung mit Ebenen: `.pcraft`, `.psd`, `.png`, `.jpg`, `.tif`, `.webp` |
 | `pdfcraft-cli` | PDF: Infos, Text, Seiten rendern, zusammenfügen, teilen, bearbeiten |
+| `lightcraft-cli` | Fotos und RAW entwickeln (`.jpg`, `.dng`, `.cr3`, `.arw`, `.nef` u. a.): Belichtung, Begradigen, Perspektive, Flecken entfernen, HDR und Panorama, Export |
 
 ```bash
 vectorcraft-cli info etikett.vectorcraft            # Objekte, Schriften (fehlende?), Warnungen als JSON
@@ -387,7 +388,15 @@ vectorcraft-cli run --in etikett.vectorcraft --commands schritte.json \
 vectorcraft-cli convert logo.svg logo.pdf
 photocraft-cli info foto.psd
 pdfcraft-cli render plan.pdf --page 1 --dpi 100 --out /tmp/seite1.png
+lightcraft-cli commands > lc_befehle.txt            # alle Befehle mit Parametern
+lightcraft-cli run --import foto.jpg develop.auto crop.autoStraighten \
+  app.export path=/tmp/foto_lc.jpg longEdge=2048     # eine JSON-Zeile je Befehl
+lightcraft-cli render foto.dng -o foto.jpg --set light.exposure=0.5 --size 3000
 ```
+
+`lightcraft-cli run --import` arbeitet ohne Bibliothek: Das Original bleibt unverändert, Ergebnis ist
+nur, was `app.export` schreibt. Gerechnet wird auf dem Prozessor (Meldung `rendering on the CPU` im
+Protokoll ist normal).
 
 `run` öffnet die Datei, führt die Befehle der Reihe nach aus (`schritte.json` als JSON-Liste von
 `{"command": "document.find", "params": {...}}`, z. B. `document.find`, `layer.delete`,
@@ -398,10 +407,10 @@ bestehenden Datei eine Kopie anlegen. Vorschauen nach `/tmp` oder `~/.cache/vors
 neben die Datei.
 
 Die Programme werden beim Start im Hintergrund in derselben Version wie in ArtCraft MCP geladen,
-gegen die Prüfsummen des Releases geprüft und nach `/data/craft` gelegt (zusammen gut 400 MB,
-nur die gewählten). Fortschritt und Fehler stehen im App-Protokoll unter `[craft]`. Ist eine
+gegen die Prüfsummen des Releases geprüft und nach `/data/craft` gelegt (zusammen gut 550 MB,
+nur die gewählten; LightCraft hat eine eigene Version). Fortschritt und Fehler stehen im App-Protokoll unter `[craft]`. Ist eine
 Kommandozeile kurz nach dem Start noch nicht da, läuft der Download noch. Von Hand (als root):
-`terminal-craft vectorcraft photocraft pdfcraft`.
+`terminal-craft vectorcraft photocraft pdfcraft lightcraft`.
 
 ## Werkzeuge für Open WebUI prüfen (`werkzeug-pruefen`)
 

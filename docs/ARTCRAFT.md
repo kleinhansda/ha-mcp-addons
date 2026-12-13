@@ -172,7 +172,7 @@ Cloudflare und OIDC nutzen.
 
 - [ ] Echte Rechenzeiten auf aarch64 messen und hier eintragen
 - [ ] Liste der zu blockenden UI-Tools mit neuen App-Versionen abgleichen
-- [ ] LightCraft aufnehmen? Nur mit Arbeitskopien einer Bibliothek
+- [x] LightCraft: als `lightcraft-cli` in Open Terminal (`craft_apps`), ohne Bibliothek (`run --import`), nicht in ArtCraft MCP
 
 ## Quellen
 

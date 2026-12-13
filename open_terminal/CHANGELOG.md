@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.19.1.2 (2026-12-13)
+
+- **LightCraft im Terminal:** `craft_apps` kennt jetzt auch `lightcraft` (0.22.0). `lightcraft-cli`
+  entwickelt Fotos und RAW-Dateien ohne Fenster: automatische Belichtung, Begradigen, Perspektive,
+  Flecken entfernen, HDR und Panorama, Export. Neue Versionen übernimmt die Versionsprüfung wie bei den
+  anderen Kommandozeilen.
+
 ## 0.19.1.1 (2026-12-13)
 
 - **VectorCraft, PhotoCraft und PdfCraft im Terminal** (neue Option `craft_apps`, Standard: keine).

@@ -66,5 +66,14 @@ check '[ ! -e "$CRAFT_BIN/pdfcraft-cli" ] && [ ! -e "$CRAFT_DIR/pdfcraft-2.0.0" 
 bash "$skript" > "$tmp/log6" 2>&1
 check '[ -z "$(ls "$CRAFT_DIR")" ] && [ ! -e "$CRAFT_BIN/vectorcraft-cli" ]' "ohne Auswahl ist alles entfernt"
 
+# Image und Option passen zusammen: jede App aus dem Dockerfile ist wählbar und umgekehrt
+ot="$hier/../.."
+apps_docker=$(grep -oE '^    "[a-z]+ \$\{[A-Z]+_VERSION\} ' "$ot/Dockerfile" | grep -oE '"[a-z]+' | tr -d '"' | sort | tr '\n' ' ')
+apps_option=$(grep -A1 '^  craft_apps:$' "$ot/config.yaml" | grep -oE 'list\([a-z|]+\)' | sed 's/list(//; s/)//' | tr '|' '\n' | sort | tr '\n' ' ')
+check '[ -n "$apps_docker" ] && [ "$apps_docker" = "$apps_option" ]' "Dockerfile und craft_apps nennen dieselben Apps ($apps_docker)"
+for arg in $(grep -E '^    "[a-z]+ \$\{' "$ot/Dockerfile" | grep -oE '\$\{[A-Z]+_VERSION\}' | sort -u | tr -d '${}'); do
+  check 'grep -qE "^ARG $arg=[0-9]" "$ot/Dockerfile"' "ARG $arg gesetzt"
+done
+
 if [ "$fehler" = 0 ]; then echo 'alle Prüfungen bestanden'; else echo "$fehler Fehler"; fi
 exit "$fehler"

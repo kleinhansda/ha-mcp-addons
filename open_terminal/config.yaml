@@ -1,5 +1,5 @@
 name: Open Terminal
-version: "0.19.1.1"
+version: "0.19.1.2"
 slug: open_terminal
 description: Open Terminal (Shell, Dateien und Werkzeuge für Modelle in Open WebUI) in einem eigenen Container
 url: https://github.com/kleinhansda/ha-addons/tree/main/open_terminal
@@ -70,7 +70,7 @@ schema:
   python_packages:
   - str?
   craft_apps:
-  - list(vectorcraft|photocraft|pdfcraft)?
+  - list(vectorcraft|photocraft|pdfcraft|lightcraft)?
   update_packages: bool
   r_packages:
   - str?
