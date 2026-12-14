@@ -4,7 +4,7 @@
 # erhalten und ist im Backup).
 # OPEN_TERMINAL_VERSION und version in config.yaml pflegt .github/workflows/update.yml
 # (neue Releases nach bestandenem Test). Eigene Änderungen: version mit Endung -N.
-ARG OPEN_TERMINAL_VERSION=0.19.1
+ARG OPEN_TERMINAL_VERSION=0.19.2
 FROM ghcr.io/open-webui/open-terminal:${OPEN_TERMINAL_VERSION}
 
 ARG BUILD_ARCH
@@ -145,7 +145,7 @@ RUN site=$(python3 -c 'import open_terminal, os; print(os.path.dirname(os.path.d
 ARG VECTORCRAFT_VERSION=0.25.3
 ARG PHOTOCRAFT_VERSION=0.24.6
 ARG PDFCRAFT_VERSION=0.23.2
-ARG LIGHTCRAFT_VERSION=0.22.0
+ARG LIGHTCRAFT_VERSION=0.23.0
 RUN printf '%s\n' \
     "vectorcraft ${VECTORCRAFT_VERSION} vectorcraft bin/vectorcraft-cli" \
     "photocraft ${PHOTOCRAFT_VERSION} photocraft bin/photocraft-cli" \

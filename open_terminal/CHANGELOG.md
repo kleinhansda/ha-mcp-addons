@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.19.2 (2026-12-14)
+
+- LightCraft-Kommandozeile (craft_apps) 0.22.0 → 0.23.0
+- Open Terminal 0.19.1 → 0.19.2, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.2)
+
 ## 0.19.1.2 (2026-12-13)
 
 - **LightCraft im Terminal:** `craft_apps` kennt jetzt auch `lightcraft` (0.22.0). `lightcraft-cli`
