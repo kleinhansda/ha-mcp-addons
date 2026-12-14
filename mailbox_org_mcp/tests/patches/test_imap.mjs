@@ -11,8 +11,13 @@ const { WRITE_TOOLS } = await import(pathToFileURL(join(dist, 'tools', 'catalogu
 
 // Nachgebautes Postfach: Message-ID -> Ordner und Umschlag
 const POST = {
-    INBOX: [{ uid: 17900, id: '<hux@outlook.com>', envelope: { from: [{ address: 'ma.huxhagen@bossert.de' }], to: [{ address: 'DKleinhans@mailbox.org' }] } },
-        { uid: 17901, id: '<news@x.org>', envelope: { from: [{ address: 'news@x.org' }], to: [{ address: 'liste@x.org' }] } }],
+    INBOX: [{ uid: 17900, id: '<hux@outlook.com>', envelope: { from: [{ address: 'ma.huxhagen@bossert.de' }], to: [{ address: 'DKleinhans@mailbox.org' }] },
+        raw: 'From: Martina Huxhagen <ma.huxhagen@bossert.de>\r\nTo: DKleinhans@mailbox.org\r\nSubject: AW: Besichtigung Wohnung\r\n' +
+            'Date: Mon, 14 Dec 2026 09:15:00 +0000\r\nMessage-ID: <hux@outlook.com>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' +
+            'Hallo Herr Kleinhans,\r\n\r\nder Termin passt.\r\n\r\n> Geht Donnerstag?\r\n' },
+        { uid: 17901, id: '<news@x.org>', envelope: { from: [{ address: 'news@x.org' }], to: [{ address: 'liste@x.org' }] },
+            raw: 'From: news@x.org\r\nSubject: Neuigkeiten\r\nMessage-ID: <news@x.org>\r\nContent-Type: text/html; charset=utf-8\r\n\r\n' +
+                '<html><body><p>Erste Zeile</p><p>Zweite <b>Zeile</b></p></body></html>\r\n' }],
     Gesendet: [{ uid: 5, id: '<eigen@ddsk.cloud>', envelope: { from: [{ address: 'mail@ddsk.cloud' }], to: [{ address: 'freund@x.org' }] } },
         { uid: 6, id: '<alias@mailbox.org>', envelope: { from: [{ address: 'DKleinhans@mailbox.org' }], to: [{ address: 'hux@x.org' }] } }],
 };
@@ -26,6 +31,11 @@ const client = {
         folder: folder ?? 'INBOX',
         mailbox: { permanentFlags: new Set(['\\Draft', '\\Seen']) },
         append: async (f, raw, flags) => { angehaengt.push({ f, raw: raw.toString('utf8'), flags }); },
+        fetch: async function* (uids) {
+            for (const m of POST[folder ?? 'INBOX'] ?? []) {
+                if (uids.includes(m.uid) && m.raw) yield { uid: m.uid, source: Buffer.from(m.raw, 'utf8') };
+            }
+        },
     }),
     search: async (c, query) => {
         if (suchFehler) throw new Error('SEARCH kaputt');
@@ -149,6 +159,34 @@ if (ohne) {
     protokoll.length = 0;
     await draft({ in_reply_to: '<hux@outlook.com>' });
     check(protokoll.length === 0, 'erfolgreicher Entwurf: nichts im Fehlerprotokoll');
+
+    // Antworten: Betreff „Re: “ und Zitat (Build-Patch 5)
+    const text = (raw) => Buffer.from(raw.split('\r\n\r\n').slice(1).join('').replace(/\s+/g, ''), 'base64').toString('utf8');
+    e = await rufen('save_draft', { to: ['ma.huxhagen@bossert.de'], body: 'Danke, bis Donnerstag.', in_reply_to: '<hux@outlook.com>' });
+    check(e.sc?.subject === 'Re: Besichtigung Wohnung' && /^Subject: Re: Besichtigung Wohnung$/m.test(e.raw),
+        'Antwort ohne Betreff: „Re: “ + Betreff der beantworteten Mail, AW: fällt weg');
+    check(text(e.raw) === 'Danke, bis Donnerstag.\n\nAm Mo., 14.12.2026 um 10:15 schrieb Martina Huxhagen <ma.huxhagen@bossert.de>:\n' +
+        '> Hallo Herr Kleinhans,\n>\n> der Termin passt.\n>\n> > Geht Donnerstag?\n' && e.sc?.quoted === true,
+        'Zitat mit Kopfzeile und „> “, verschachteltes Zitat wird „> > “: ' + JSON.stringify(text(e.raw)));
+    check(/quoted below the reply/.test(e.sc?.note ?? ''), 'Hinweis im Ergebnis');
+    e = await draft({ subject: 'AW: Re: AW: Besichtigung', reply_to_uid: 17900 });
+    check(e.sc?.subject === 'Re: Besichtigung' && /^Am .* schrieb Martina Huxhagen/m.test(text(e.raw)),
+        'reply_to_uid: Betreff-Kette auf ein „Re: “ gekürzt, Zitat aus dem Ordner');
+    e = await draft({ subject: 'Wohnung', in_reply_to: '<news@x.org>' });
+    check(e.sc?.subject === 'Re: Wohnung' && /\n\nnews@x\.org schrieb:\n> Erste Zeile\n>\n> Zweite Zeile\n$/.test(text(e.raw)),
+        'HTML-Mail als Text zitiert, angegebener Betreff bekommt „Re: “');
+    e = await draft({ body: 'Ja.\n\nAm Mo. schrieb X:\n> alt\n> alt', in_reply_to: '<hux@outlook.com>' });
+    check(text(e.raw) === 'Ja.\n\nAm Mo. schrieb X:\n> alt\n> alt' && e.sc?.quoted === false && /already contained a quote/.test(e.sc?.note ?? ''),
+        'Text mit eigenem Zitat: nichts doppelt');
+    e = await draft({ in_reply_to: '<hux@outlook.com>', quote_original: false });
+    check(text(e.raw) === basis.body && e.sc?.quoted === false, 'quote_original false: ohne Zitat');
+    e = await draft({ in_reply_to: '<gibtsnicht@x.org>' });
+    check(e.raw !== '' && e.sc?.quoted === false && e.sc?.subject === 'Re: Wohnung' && /not found/.test(e.sc?.note ?? ''),
+        'Original nicht gefunden: Entwurf ohne Zitat, Betreff aus der Angabe');
+    e = await rufen('save_draft', { to: ['a@b.de'], body: 'Hallo' });
+    check(e.r?.isError === true && e.raw === '' && /subject is required/.test(e.text), 'neue Mail ohne Betreff: Fehler');
+    e = await draft({});
+    check(e.sc?.subject === 'AW: Wohnung' && e.sc?.quoted === false && text(e.raw) === basis.body, 'neue Mail: Betreff und Text unverändert');
 }
 
 console.log(fehler ? `${fehler} Fehler` : 'alle Prüfungen bestanden');

@@ -173,6 +173,13 @@ Authentifizierung **Keine**.
   (gesucht über die Message-ID in Posteingang, Gesendet und Archiv), bei eigenen Mails deren Absender,
   sonst den Standard. `reply_sender` liefert dieselbe Wahl fürs Senden; `send_mail`, `reply_mail` und
   `forward_mail` nehmen `from`, aber nur eigene Adressen. Angemeldet wird weiter mit `email`.
+- **Antworten mit „Re: “ und Zitat:** Antwort-Entwürfe (`save_draft` mit `in_reply_to` oder
+  `reply_to_uid`) und `reply_mail` bekommen den Betreff „Re: <Betreff der beantworteten Mail>“, mit genau
+  einem „Re: “ (Ketten wie „AW: Re: AW:“ fallen weg). Darunter hängt die App die beantwortete Mail an:
+  „Am Mo., 14.12.2026 um 10:15 schrieb Name <adresse>:“ und jede Zeile mit „> “. Das macht der Server, nicht
+  das Modell: Er holt die Mail per IMAP (Posteingang, Gesendet, Archiv, dann die übrigen Ordner außer
+  Papierkorb, Spam und Entwürfen). Steht im Text schon ein Zitat, kommt keins dazu; findet sich die Mail
+  nicht, geht die Antwort ohne Zitat. Ohne Zitat: `save_draft` mit `quote_original: false`.
 - **Rundmails als Entwurf:** `save_draft` nimmt in `to`, `cc` und `bcc` je bis zu 200 Adressen. Für eine
   Rundmail die eigene Adresse in `to` und alle anderen in `bcc`, dann sieht niemand die übrigen Adressen.
   Senden über smtp-mcp bleibt auf `smtp_allowed_recipients` und höchstens 10 Empfänger je Mail begrenzt;
