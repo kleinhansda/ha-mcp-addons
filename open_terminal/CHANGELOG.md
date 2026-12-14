@@ -7,6 +7,9 @@
   die Eingabedatei wird abgelehnt, Text in Pfade nur ohne fehlende Schriften (sonst
   `--fehlende-schriften-ok`), Rasterbilder aus VectorCraft bekommen weißen Hintergrund. Vorhandene Links
   werden beim nächsten Start ersetzt, fremde Dateien gleichen Namens bleiben stehen.
+- **`cv-pruefen`:** prüft Lebenslauf-YAML, Skills-CSV und Anschreiben des R-Templates und gleicht sie mit
+  dem gerenderten PDF ab. Findet unter anderem Bullets, die YAML wegen eines unzitierten „: “ als
+  Schlüssel-Wert-Paar liest und die deshalb im PDF fehlen.
 
 ## 0.19.2 (2026-12-14)
 

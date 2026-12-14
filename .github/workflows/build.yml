@@ -65,6 +65,10 @@ jobs:
         run: bash open_terminal/tests/craft/run.sh
       - name: Open Terminal craft-schutz (Sicherung, Schriften, Hintergrund)
         run: bash open_terminal/tests/craft/schutz.sh
+      - name: Open Terminal cv-pruefen (YAML-Fallen, Abgleich mit dem PDF)
+        run: |
+          python3 -c "import yaml, reportlab" 2>/dev/null || pip install --quiet pyyaml reportlab
+          bash open_terminal/tests/cv/run.sh
 
   build:
     needs: common

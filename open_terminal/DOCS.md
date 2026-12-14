@@ -290,6 +290,28 @@ Abstände wieder. Schriften: OFL (Lizenzen im Ordner `schriften`), Logo aus dem 
 HannesBräu.
 
 
+## Lebenslauf prüfen (`cv-pruefen`)
+
+`cv-pruefen` prüft die Daten eines Lebenslaufs im YAML/CSV-Schema des R-Templates (Skill
+bewerbung-cv-pflege), ohne etwas zu ändern:
+
+```
+cv-pruefen data_<slug>.yml                                   # nur die YAML
+cv-pruefen data_<slug>.yml dkleinhans_cv_<slug>.pdf \
+  --skills data_skills_<slug>.csv --anschreiben anschreiben_<slug>.md
+```
+
+- **YAML-Fallen:** Ein Bullet mit unzitiertem „: “ liest YAML als Schlüssel-Wert-Paar, eines mit „[“ am
+  Anfang als Liste: Die Datei parst, aber der Satz fehlt im PDF. Gemeldet mit Zeilennummer.
+- Daten als `"YYYY-MM-DD"` in Anführungszeichen (oder `today`), die festen Überschriften, `info` je
+  Station; Platzhalter wie `[TODO: …]` als Warnung.
+- **Mit PDF:** Der Anfang jedes Bullets und jede Skill-Zeile muss im PDF-Text stehen (Markdown,
+  Ligaturen und Silbentrennung werden ausgeglichen); der CV hat genau 2 Seiten.
+- Skills-CSV: Kopfzeile `data;data_lvl;tools;tools_lvl`, 4 bis 6 Zeilen, Level 1 bis 3. Anschreiben: 250
+  bis 350 Wörter, als Gedankenstrich nur „-“.
+
+Exit 1 bei Fehlern, sonst 0.
+
 ## Formulare ausfüllen (`formular`)
 
 `formular` liest Word- und PDF-Formulare aus und schreibt eine ausgefüllte Kopie; die Vorlage
