@@ -67,7 +67,7 @@ jobs:
         run: bash open_terminal/tests/craft/schutz.sh
       - name: Open Terminal cv-pruefen (YAML-Fallen, Abgleich mit dem PDF)
         run: |
-          python3 -c "import yaml, reportlab" 2>/dev/null || pip install --quiet pyyaml reportlab
+          python3 -c "import yaml, reportlab" 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-yaml python3-reportlab
           bash open_terminal/tests/cv/run.sh
 
   build:
