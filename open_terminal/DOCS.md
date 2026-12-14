@@ -28,7 +28,9 @@ Chats der Reiter „Dateien“.
 R kommt aus Debian (R 4.5) mit fertigen Binärpaketen, auch auf arm64:
 
 - `r-recommended` (MASS, Matrix, survival …), tidyverse, data.table, renv, rmarkdown, knitr,
-  readxl, writexl, openxlsx. Pandoc und LaTeX für rmarkdown bringt das Image mit.
+  readxl, writexl, openxlsx. Pandoc und LaTeX für rmarkdown bringt das Image mit. Das LaTeX des Images ist
+  minimal (ohne lmodern und viele Pakete); liegt ein TinyTeX im Home (`tinytex::install_tinytex()`), steht
+  es in der Shell und in R automatisch vor dem System-LaTeX und lädt fehlende Pakete selbst nach.
 - R-Kernel für Jupyter (`ir`), falls Debian IRkernel führt.
 - `Rscript` und `R` im Terminal, CRAN (`cloud.r-project.org`) ist ohne Rückfrage eingestellt.
 

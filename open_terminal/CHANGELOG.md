@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.19.2.2 (2026-12-14)
+
+- **TinyTeX vor dem System-LaTeX:** Liegt ein TinyTeX im Home (`~/.TinyTeX`), steht es in der Shell
+  (`/etc/profile.d/zz-tinytex.sh`) und in R (`Rprofile.site`, auch für `Rscript`) vor dem minimalen LaTeX
+  des Images. Rendern mit rmarkdown braucht damit kein `export PATH=…` mehr (vorher fehlte z. B. lmodern).
+
 ## 0.19.2.1 (2026-12-14)
 
 - **Schutz um die ArtCraft-Kommandozeilen (`craft-schutz`):** `terminal-craft` legt statt Links Wrapper an.
