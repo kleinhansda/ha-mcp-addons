@@ -182,6 +182,9 @@ Authentifizierung **Keine**.
   nicht, geht die Antwort ohne Zitat. Ohne Zitat: `save_draft` mit `quote_original: false`.
 - **Rundmails als Entwurf:** `save_draft` nimmt in `to`, `cc` und `bcc` je bis zu 200 Adressen. Für eine
   Rundmail die eigene Adresse in `to` und alle anderen in `bcc`, dann sieht niemand die übrigen Adressen.
+  Mehr als 10 fremde Adressen in `to` und `cc` zusammen lehnt `save_draft` ab (mit Hinweis auf `bcc`).
+- **Kein Antwort-Entwurf ohne Verlauf:** Beginnt der Betreff wie eine Antwort („Re:“, „AW:“ …), aber
+  `in_reply_to` und `reply_to_uid` fehlen, lehnt `save_draft` ab, statt eine Antwort ohne Verlauf abzulegen.
   Senden über smtp-mcp bleibt auf `smtp_allowed_recipients` und höchstens 10 Empfänger je Mail begrenzt;
   die Rundmail verschickst du aus dem Entwurf in deinem Mailprogramm.
 - **Kopie in „Gesendet“:** Beim Versand über SMTP legt mailbox.org keine Kopie ab. Mit `smtp_save_sent`

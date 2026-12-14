@@ -9,6 +9,9 @@
   im Text schon ein Zitat, bleibt er, wie er ist. Neu bei `save_draft`: `quote_original` (Standard an),
   der Betreff ist bei Antworten optional. smtp-mcp bekommt dafür den IMAP-Zugang jetzt immer, auch wenn
   die Kopie in „Gesendet“ aus ist.
+- **Regeln im Code statt im Prompt:** `save_draft` lehnt mehr als 10 fremde Adressen in An und Cc ab
+  (Rundmail: eigene Adresse ins An, alle anderen ins Bcc) und einen Antwort-Betreff („Re:“, „AW:“) ohne
+  `in_reply_to` oder `reply_to_uid`.
 
 ## 0.12.3 (2026-12-12)
 

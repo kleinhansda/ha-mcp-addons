@@ -24,6 +24,9 @@
 //    Original holt der Server per IMAP (Posteingang, Gesendet, Archiv, dann die übrigen Ordner außer
 //    Papierkorb, Spam und Entwürfe). Steht im Text schon ein Zitat oder ist quote_original false, bleibt
 //    der Text, wie er ist. Code in antwort.mjs (gemeinsam mit smtp_mcp.mjs).
+// 6. Regeln im Code statt im Prompt: save_draft lehnt mehr als 10 fremde Adressen in An und Cc ab
+//    (Rundmail: eigene Adresse ins An, alle anderen ins Bcc; Grenze MBX_MAX_OPEN_RECIPIENTS) und einen
+//    Betreff mit „Re:“/„AW:“ ohne in_reply_to oder reply_to_uid (Antwort ohne Verlauf).
 //
 // Aufruf: node imap_mcp.mjs <pfad zu @ni-c/imap-mcp/dist>
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -194,6 +197,19 @@ const schreibWerkzeuge = [
     ],
     [
         "        const draft = buildDraft({\n            from: senderHeader(sender),\n",
+        // Regeln im Code (Build-Patch 6): Rundmails nur im Bcc, kein Antwort-Betreff ohne Verlauf
+        "        const mbxAdresse = (a) => String(a).match(/<([^>]+)>/)?.[1] ?? String(a);\n" +
+        "        const mbxEigene = new Set(await allowedSenders(client));\n" +
+        "        const mbxFremde = [...new Set([...(to ?? []), ...(cc ?? [])].map((a) => mbxAdresse(a).trim().toLowerCase()))]\n" +
+        "            .filter((a) => !mbxEigene.has(a));\n" +
+        "        if (mbxFremde.length > MBX_MAX_OFFEN) {\n" +
+        "            throw new ToolInputError(`imap-mcp: ${mbxFremde.length} other addresses in to and cc (at most ${MBX_MAX_OFFEN}). ` +\n" +
+        "                'For a circular mail put your own address in to and all recipients in bcc, so nobody sees the other addresses.');\n" +
+        "        }\n" +
+        "        if (thread === undefined && MBX_ANTWORT_PRAEFIX.test(String(subject ?? '').trim())) {\n" +
+        "            throw new ToolInputError('imap-mcp: the subject starts like a reply (Re:/AW:) but neither in_reply_to nor reply_to_uid is given. ' +\n" +
+        "                'Take in_reply_to and references from get_message of the answered message so the conversation is kept; for a new message drop the prefix.');\n" +
+        "        }\n" +
         "        let mbxHinweis = '';\n" +
         "        let quoted = false;\n" +
         "        if (thread !== undefined) {\n" +
@@ -373,6 +389,9 @@ async function pickSender(client, { in_reply_to, reply_to_uid, mailbox }) {
     const hit = candidates.find((address) => allowed.includes(address));
     return { from: hit ?? allowed[0], matched: hit !== undefined, found_in: foundIn };
 }
+
+// --- Patch mailbox.org MCP: höchstens so viele fremde Adressen offen in An und Cc ---
+const MBX_MAX_OFFEN = Number(process.env.MBX_MAX_OPEN_RECIPIENTS ?? 10);
 
 // --- Patch mailbox.org MCP: beantwortete Mail für das Zitat holen ---
 async function quelleHolen(connection, uid) {

@@ -60,7 +60,7 @@ registerWriteTools({ registerTool: (name, def, fn) => { handler[name] = { def, f
 
 let fehler = 0;
 const check = (ok, name) => { console.log(`${ok ? 'ok  ' : 'FEHL'} ${name}`); if (!ok) fehler += 1; };
-const basis = { to: ['vermieter@example.org'], subject: 'AW: Wohnung', body: 'Guten Tag,\nanbei.' };
+const basis = { to: ['vermieter@example.org'], subject: 'Wohnung', body: 'Guten Tag,\nanbei.' };
 async function rufen(werkzeug, args) {
     angehaengt.length = 0;
     const parsed = handler[werkzeug].def.inputSchema.safeParse(args);
@@ -76,10 +76,25 @@ check(WRITE_TOOLS.includes('reply_sender'), 'reply_sender im Katalog');
 const viele = (n, p) => Array.from({ length: n }, (_, i) => `${p}${i}@example.org`);
 let gross = await draft({ to: ['dkleinhans@mailbox.org'], bcc: viele(82, 'jahrgang') });
 check(!gross.schemaFehler && gross.r?.isError !== true && gross.raw !== '', 'save_draft: 82 Empfänger in Bcc');
-gross = await draft({ to: viele(200, 'an') });
-check(!gross.schemaFehler && gross.r?.isError !== true, 'save_draft: 200 Empfänger in An');
-gross = await draft({ to: viele(201, 'an') });
+gross = await draft({ to: ['dkleinhans@mailbox.org'], bcc: viele(200, 'bcc') });
+check(!gross.schemaFehler && gross.r?.isError !== true, 'save_draft: 200 Empfänger in Bcc');
+gross = await draft({ to: ['dkleinhans@mailbox.org'], bcc: viele(201, 'bcc') });
 check(gross.schemaFehler === true && gross.raw === '', 'save_draft: 201 Empfänger abgelehnt');
+
+// Regeln im Code (Build-Patch 6)
+gross = await draft({ to: viele(11, 'an') });
+check(gross.r?.isError === true && gross.raw === '' && /11 other addresses in to and cc.*bcc/.test(gross.text),
+    'Rundmail offen: mehr als 10 fremde Adressen in An abgelehnt, Hinweis auf Bcc');
+gross = await draft({ to: viele(6, 'an'), cc: viele(5, 'cc') });
+check(gross.r?.isError === true && gross.raw === '', 'An und Cc zusammen gezählt');
+gross = await draft({ to: [...viele(10, 'an'), 'mail@ddsk.cloud'] });
+check(gross.r?.isError !== true && gross.raw !== '', '10 fremde plus eigene Adresse: erlaubt');
+gross = await draft({ subject: 'AW: Wohnung' });
+check(gross.r?.isError === true && gross.raw === '' && /starts like a reply/.test(gross.text), 'Antwort-Betreff ohne Verlauf abgelehnt');
+gross = await draft({ subject: 'Re[2]: Wohnung' });
+check(gross.r?.isError === true && gross.raw === '', 'auch Re[2]:');
+gross = await draft({ subject: 'Rechnung' });
+check(gross.r?.isError !== true && gross.raw !== '', 'normaler Betreff ohne Verlauf: erlaubt');
 
 if (ohne) {
     let e = await draft({ in_reply_to: '<news@x.org>' });
@@ -186,7 +201,7 @@ if (ohne) {
     e = await rufen('save_draft', { to: ['a@b.de'], body: 'Hallo' });
     check(e.r?.isError === true && e.raw === '' && /subject is required/.test(e.text), 'neue Mail ohne Betreff: Fehler');
     e = await draft({});
-    check(e.sc?.subject === 'AW: Wohnung' && e.sc?.quoted === false && text(e.raw) === basis.body, 'neue Mail: Betreff und Text unverändert');
+    check(e.sc?.subject === 'Wohnung' && e.sc?.quoted === false && text(e.raw) === basis.body, 'neue Mail: Betreff und Text unverändert');
 }
 
 console.log(fehler ? `${fehler} Fehler` : 'alle Prüfungen bestanden');
