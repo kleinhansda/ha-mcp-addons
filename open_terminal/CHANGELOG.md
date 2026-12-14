@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.19.2.1 (2026-12-14)
+
+- **Schutz um die ArtCraft-Kommandozeilen (`craft-schutz`):** `terminal-craft` legt statt Links Wrapper an.
+  Vorhandene Zieldateien werden vor dem Überschreiben nach `~/.craft-sicherungen/` kopiert, `convert` in
+  die Eingabedatei wird abgelehnt, Text in Pfade nur ohne fehlende Schriften (sonst
+  `--fehlende-schriften-ok`), Rasterbilder aus VectorCraft bekommen weißen Hintergrund. Vorhandene Links
+  werden beim nächsten Start ersetzt, fremde Dateien gleichen Namens bleiben stehen.
+
 ## 0.19.2 (2026-12-14)
 
 - LightCraft-Kommandozeile (craft_apps) 0.22.0 → 0.23.0

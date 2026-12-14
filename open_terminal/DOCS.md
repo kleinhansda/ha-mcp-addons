@@ -398,6 +398,19 @@ lightcraft-cli render foto.dng -o foto.jpg --set light.exposure=0.5 --size 3000
 nur, was `app.export` schreibt. Gerechnet wird auf dem Prozessor (Meldung `rendering on the CPU` im
 Protokoll ist normal).
 
+**Schutz (`craft-schutz`):** Die Befehle in `/usr/local/bin` sind kleine Wrapper, die das Programm über
+`craft-schutz` starten. Die Programme überschreiben vorhandene Dateien sonst ohne Rückfrage, auch die
+Eingabedatei. Deshalb:
+
+- Jede vorhandene Datei, in die ein Aufruf schreibt (`--out`, `-o`, `--export`, `path=…`, Pfade in
+  `--params` und Schritte-Dateien, Ziel von `convert`), wird vorher nach `~/.craft-sicherungen/<Zeit>/`
+  kopiert, außer unter `/tmp`. Sicherungen älter als 14 Tage fallen weg.
+- `convert` in die Eingabedatei selbst wird abgelehnt.
+- `vectorcraft-cli`: Text in Pfade (`--outline-text`, `type.createOutlines`) nur, wenn `info` keine
+  Schrift als fehlend meldet, sonst würde die Ersatzschrift eingebrannt. Bewusst mit Ersatzschrift:
+  `--fehlende-schriften-ok` anhängen.
+- `vectorcraft-cli`: PNG, JPG, WebP und TIFF ohne `--background` bekommen weißen Hintergrund.
+
 `run` öffnet die Datei, führt die Befehle der Reihe nach aus (`schritte.json` als JSON-Liste von
 `{"command": "document.find", "params": {...}}`, z. B. `document.find`, `layer.delete`,
 `clipboard.importSvg`, `object.transform`) und schreibt jedes `--export` im Format seiner Endung.

@@ -63,6 +63,8 @@ jobs:
         run: bash mailbox_org_mcp/tests/patches/run.sh
       - name: Open Terminal craft_apps (terminal-craft)
         run: bash open_terminal/tests/craft/run.sh
+      - name: Open Terminal craft-schutz (Sicherung, Schriften, Hintergrund)
+        run: bash open_terminal/tests/craft/schutz.sh
 
   build:
     needs: common

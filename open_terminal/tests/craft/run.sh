@@ -34,6 +34,7 @@ server=$!
 for _ in $(seq 50); do curl -fs "http://127.0.0.1:$port/" >/dev/null && break; sleep 0.1; done
 
 export CRAFT_DIR="$tmp/craft" CRAFT_BIN="$tmp/bin" CRAFT_BASE="http://127.0.0.1:$port" CRAFT_VERSIONEN="$tmp/versionen"
+export CRAFT_SCHUTZ="$hier/../../rootfs/usr/local/bin/craft-schutz" CRAFT_SICHERUNG="$tmp/sicherung"
 mkdir -p "$CRAFT_BIN"
 versionen() { printf '%s\n' "# app version asset inner" \
   "vectorcraft $1 vectorcraft bin/vectorcraft-cli" \
@@ -43,7 +44,8 @@ versionen() { printf '%s\n' "# app version asset inner" \
 versionen 1.0.0
 rc=0; bash "$skript" vectorcraft pdfcraft > "$tmp/log1" 2>&1 || rc=$?
 check '[ "$rc" = 0 ]' "Laden: Exit 0"
-check '[ "$("$CRAFT_BIN/vectorcraft-cli")" = "vectorcraft 1.0.0" ]' "vectorcraft-cli verlinkt und lauffähig"
+check '[ "$("$CRAFT_BIN/vectorcraft-cli")" = "vectorcraft 1.0.0" ]' "vectorcraft-cli über den Wrapper lauffähig"
+check 'grep -q "terminal-craft: Wrapper" "$CRAFT_BIN/vectorcraft-cli" && grep -q "craft-schutz" "$CRAFT_BIN/vectorcraft-cli"' "Wrapper ruft craft-schutz auf"
 check '[ "$("$CRAFT_BIN/pdfcraft-cli")" = "pdfcraft 2.0.0" ]' "pdfcraft-cli (Archiv ohne bin/) verlinkt"
 check '[ ! -e "$CRAFT_BIN/photocraft-cli" ]' "nicht gewählte App nicht geladen"
 check '[ "$(stat -c %a "$CRAFT_DIR/vectorcraft-1.0.0")" = 755 ] && [ "$(stat -c %a "$CRAFT_DIR/vectorcraft-1.0.0/vectorcraft-cli")" = 755 ]' "Rechte 755 für alle Konten"
@@ -61,6 +63,15 @@ check '[ "$rc" != 0 ] && grep -q "FEHLER: photocraft" "$tmp/log4" && [ ! -e "$CR
 check '[ -x "$CRAFT_BIN/vectorcraft-cli" ]' "Fehler bei einer App lässt die anderen stehen"
 
 ln -s /bin/true "$CRAFT_BIN/pdfcraft-cli.fremd"
+# alter Link aus 0.19.1.x wird durch den Wrapper ersetzt
+ln -sfn "$CRAFT_DIR/vectorcraft-1.1.0/vectorcraft-cli" "$CRAFT_BIN/vectorcraft-cli"
+bash "$skript" vectorcraft pdfcraft > "$tmp/log4b" 2>&1 || true
+check '[ ! -L "$CRAFT_BIN/vectorcraft-cli" ] && grep -q "terminal-craft: Wrapper" "$CRAFT_BIN/vectorcraft-cli"' "alter Link wird zum Wrapper"
+printf '#!/bin/sh\necho eigenes\n' > "$tmp/eigenes"; cp "$tmp/eigenes" "$CRAFT_BIN/pdfcraft-cli"; chmod 755 "$CRAFT_BIN/pdfcraft-cli"
+bash "$skript" vectorcraft pdfcraft > "$tmp/log4c" 2>&1 || true
+check '[ "$("$CRAFT_BIN/pdfcraft-cli")" = eigenes ] && grep -q "WARNUNG: .*pdfcraft-cli gehört nicht" "$tmp/log4c"' "fremde Datei gleichen Namens bleibt stehen"
+rm -f "$CRAFT_BIN/pdfcraft-cli"
+bash "$skript" vectorcraft pdfcraft > /dev/null 2>&1 || true
 bash "$skript" vectorcraft > "$tmp/log5" 2>&1
 check '[ ! -e "$CRAFT_BIN/pdfcraft-cli" ] && [ ! -e "$CRAFT_DIR/pdfcraft-2.0.0" ] && [ -L "$CRAFT_BIN/pdfcraft-cli.fremd" ]' "Abwählen entfernt Link und Dateien, fremde Links bleiben"
 bash "$skript" > "$tmp/log6" 2>&1
