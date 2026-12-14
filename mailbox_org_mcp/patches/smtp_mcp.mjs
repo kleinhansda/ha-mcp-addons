@@ -17,17 +17,28 @@
 // Mail weiter, deren eigene Message-ID fehlt dann darin, und Mailprogramme, die nach References
 // gruppieren, hängen die Antwort an die falsche Mail. in_reply_to wird deshalb hinten an references
 // angehängt (RFC 5322: References der Vorgängerin plus ihre Message-ID), doppelte IDs fallen weg.
+// Antworten: reply_mail setzt genau ein „Re: “ vor den Betreff (auch vor einen angegebenen; AW:/Re:-Ketten
+// fallen weg). Fehlt quote, holt smtp-mcp die beantwortete Mail über ihre Message-ID per IMAP (Zugang aus
+// MBX_SENT_IMAP_*) und zitiert sie mit „Am … schrieb …:“ und „> “ vor jeder Zeile; die Kopfzeile bleibt
+// ohne „> “ (compose.js). Steht im Text schon ein Zitat oder ist MBX_QUOTE_ORIGINAL=false, bleibt es,
+// wie es ist. Findet sich die Mail nicht, geht die Antwort ohne Zitat raus. Code in antwort.mjs.
 // Passt ein Muster nicht genau einmal oder ist die Datei schon gepatcht, bricht der Build ab.
 //
-// Aufruf: node smtp_mcp.mjs <pfad zu @ni-c/smtp-mcp/dist> <pfad zur imapflow-Einstiegsdatei>
+// Aufruf: node smtp_mcp.mjs <pfad zu @ni-c/smtp-mcp/dist> <pfad zur imapflow-Einstiegsdatei> <pfad zu mailparser>
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
+import { antwortCode } from './antwort.mjs';
 
 const datei = join(process.argv[2], 'tools', 'send.js');
 const imapflow = process.argv[3];
 if (!imapflow || !existsSync(imapflow)) {
     console.error(`smtp_mcp: imapflow nicht gefunden: ${imapflow}`);
+    process.exit(1);
+}
+const mailparser = process.argv[4];
+if (!mailparser || !existsSync(mailparser)) {
+    console.error(`smtp_mcp: mailparser nicht gefunden: ${mailparser}`);
     process.exit(1);
 }
 let text = readFileSync(datei, 'utf8');
@@ -45,7 +56,13 @@ const fromParam =
     "                'Leave out for the default sender. For a reply use the address the original was sent to.'),\n";
 
 const ersetzungen = [
-    ["import { z } from 'zod';\n", "import { z } from 'zod';\nimport { readFileSync } from 'node:fs';\n", 1],
+    ["import { z } from 'zod';\n", "import { z } from 'zod';\nimport { readFileSync } from 'node:fs';\n" +
+        `import * as mbxMailparser from ${JSON.stringify(pathToFileURL(mailparser).href)};\n`, 1],
+    // Antworten: genau ein „Re: “, auch vor einem angegebenen Betreff
+    ["export function replySubject(original) {\n    const subject = /^re:\\s/i.test(original.trim())\n        ? original.trim()\n        : `Re: ${original.trim()}`;\n    return subject.slice(0, MAX_SUBJECT);\n}\n",
+        "export function replySubject(original) {\n    return antwortBetreff(original, MAX_SUBJECT);\n}\n", 1],
+    ["{ ...rest, subject: subject ?? replySubject(original_subject) }",
+        "{ ...rest, subject: replySubject(subject ?? original_subject) }", 1],
     // drei Werkzeuge: send_mail, reply_mail, forward_mail
     ["            confirm_token: confirmTokenParam,\n", fromParam + "            confirm_token: confirmTokenParam,\n", 3],
     ["'SMTP_ALLOWED_RECIPIENTS. There is no \"from\" parameter — the sender is ' +\n            'fixed by SMTP_FROM. ",
@@ -55,7 +72,8 @@ const ersetzungen = [
         "        note: (sent.rejected.length === 0\n            ? 'The SMTP server accepted the message. It cannot be recalled.'\n            : 'The SMTP server accepted the message for some recipients and ' +\n                'refused others — see \"rejected\". Those people did not receive it.') +\n            (await saveSentCopy(prepared.composed.raw)),\n", 1],
     ["async function performSend(server, mcp, ctx, confirmations, tool, verb, args, confirmToken) {\n",
         "async function performSend(server, mcp, ctx, confirmations, tool, verb, args, confirmToken) {\n" +
-        "    ({ ctx, args } = withSender(ctx, withThread(args)));\n", 1],
+        "    ({ ctx, args } = withSender(ctx, withThread(args)));\n" +
+        "    if (tool === 'reply_mail') {\n        args = await mitZitat(args);\n    }\n", 1],
 ];
 
 for (const [alt, neu, anzahl] of ersetzungen) {
@@ -125,6 +143,72 @@ async function saveSentCopy(raw) {
         }
     }
 }
+const mbxSimpleParser = mbxMailparser.simpleParser ?? mbxMailparser.default?.simpleParser;
+const mbxHtmlToText = htmlToText;
+async function mitZitat(args) {
+    const id = String(args.in_reply_to ?? '').trim();
+    if (process.env.MBX_QUOTE_ORIGINAL === 'false' || id === '' || (args.quote ?? '') !== '' || hatZitat(args.body)
+        || !process.env.MBX_SENT_IMAP_HOST) {
+        return args;
+    }
+    const messageId = /^<.+>$/.test(id) ? id : \`<\${id}>\`;
+    let imap;
+    try {
+        const mod = await import(IMAPFLOW);
+        const ImapFlow = mod.ImapFlow ?? mod.default?.ImapFlow ?? mod.default;
+        imap = new ImapFlow({
+            host: process.env.MBX_SENT_IMAP_HOST,
+            port: Number(process.env.MBX_SENT_IMAP_PORT ?? 993),
+            secure: true,
+            auth: { user: process.env.MBX_SENT_IMAP_USER, pass: process.env.MBX_SENT_IMAP_PASSWORD },
+            logger: false,
+        });
+        await imap.connect();
+        const boxen = await imap.list();
+        const aus = new Set(['\\\\Trash', '\\\\Junk', '\\\\Drafts']);
+        const reihenfolge = [...new Set([
+            'INBOX',
+            ...boxen.filter((box) => box.specialUse === '\\\\Sent' || box.specialUse === '\\\\Archive').map((box) => box.path),
+            ...boxen.filter((box) => !aus.has(box.specialUse)).map((box) => box.path),
+        ])].slice(0, 30);
+        for (const box of reihenfolge) {
+            let lock;
+            try {
+                lock = await imap.getMailboxLock(box, { readOnly: true });
+            }
+            catch {
+                continue;
+            }
+            try {
+                const uids = await imap.search({ header: { 'message-id': messageId } }, { uid: true });
+                if (Array.isArray(uids) && uids.length > 0) {
+                    const message = await imap.fetchOne(String(uids[0]), { source: true }, { uid: true });
+                    if (message?.source) {
+                        const original = await originalLesen(message.source);
+                        const text = zitatText(original);
+                        return text === '' ? args : { ...args, quote: \`\${zitatKopf(original)}\\n\${text}\` };
+                    }
+                }
+            }
+            finally {
+                lock.release();
+            }
+        }
+    }
+    catch (error) {
+        const reason = String(error instanceof Error ? error.message : error).replace(/\\s+/g, ' ').slice(0, 200);
+        console.error(\`smtp-mcp Zitat FEHLER: \${reason}\`);
+    }
+    finally {
+        try {
+            await imap?.logout();
+        }
+        catch {
+            // Verbindung schon zu
+        }
+    }
+    return args;
+}
 function withThread(args) {
     if (args.in_reply_to === undefined || args.in_reply_to.trim() === '') {
         return args;
@@ -156,5 +240,20 @@ function withSender(ctx, args) {
     };
 }
 `;
+text += antwortCode;
 writeFileSync(datei, text);
-console.log('smtp_mcp: send_mail, reply_mail und forward_mail kennen from; reply_mail ergänzt References');
+
+// compose.js: die Kopfzeile „Am … schrieb …:“ eines Zitats bleibt ohne „> “
+const compose = join(process.argv[2], 'compose.js');
+let ctext = readFileSync(compose, 'utf8');
+const quoteAlt = "function quoteText(quote) {\n    return quote\n        .split(/\\r?\\n/)\n        .map((line) => (line === '' ? '>' : `> ${line}`))\n        .join('\\n');\n}\n";
+const quoteNeu = "function quoteText(quote) {\n    // Patch mailbox.org MCP: Kopfzeile „Am … schrieb …:“ bleibt ohne „> “\n" +
+    "    const lines = quote.split(/\\r?\\n/);\n" +
+    "    const head = /^(?:Am .+ schrieb .+|\\S.* schrieb):$/.test(lines[0] ?? '') ? [lines.shift()] : [];\n" +
+    "    return [...head, ...lines.map((line) => (line === '' ? '>' : `> ${line}`))].join('\\n');\n}\n";
+if (ctext.split(quoteAlt).length - 1 !== 1) {
+    console.error('smtp_mcp: compose.js: quoteText nicht genau einmal gefunden (neue Version oder schon gepatcht)');
+    process.exit(1);
+}
+writeFileSync(compose, ctext.replace(quoteAlt, () => quoteNeu));
+console.log('smtp_mcp: send_mail, reply_mail und forward_mail kennen from; reply_mail ergänzt References, Re:-Betreff und Zitat');

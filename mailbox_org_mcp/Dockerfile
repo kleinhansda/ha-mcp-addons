@@ -28,10 +28,13 @@ RUN f="$(find "$(npm root -g)/@ni-c/smtp-mcp" -path '*/mcp-approval/dist/confirm
 #   bei Antworten automatisch passend; neues Werkzeug reply_sender; to/cc/bcc je bis 200 Adressen.
 # - smtp-mcp: send_mail, reply_mail und forward_mail nehmen from (nur eigene Adressen); nach dem Senden
 #   eine Kopie per IMAP in „Gesendet“ (imapflow aus imap-mcp, Pfad wird beim Build fest eingetragen).
-COPY patches/imap_mcp.mjs patches/smtp_mcp.mjs /tmp/patches/
+# - Antworten (beide): Betreff mit genau einem „Re: “, beantwortete Mail mit „> “ zitiert; das Original
+#   holt der Server per IMAP (mailparser aus imap-mcp), nicht das Modell (antwort.mjs).
+COPY patches/imap_mcp.mjs patches/smtp_mcp.mjs patches/antwort.mjs /tmp/patches/
 RUN node /tmp/patches/imap_mcp.mjs "$(npm root -g)/@ni-c/imap-mcp/dist" \
     && node /tmp/patches/smtp_mcp.mjs "$(npm root -g)/@ni-c/smtp-mcp/dist" \
        "$(node -e "console.log(require.resolve('imapflow', { paths: [process.argv[1]] }))" "$(npm root -g)/@ni-c/imap-mcp")" \
+       "$(node -e "console.log(require.resolve('mailparser', { paths: [process.argv[1]] }))" "$(npm root -g)/@ni-c/imap-mcp")" \
     && rm -r /tmp/patches
 
 # Drive (WebDAV): eigener kleiner Server, Abhängigkeiten exakt gepinnt

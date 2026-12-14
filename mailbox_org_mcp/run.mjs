@@ -120,15 +120,15 @@ if (o.smtp_enabled) {
   }
   if (workDir) env.SMTP_ATTACHMENT_DIR = `${mboxDir}/outbox`;
   if (essential) env.SMTP_ALLOW_TOOLS = "essential";
-  // Kopie jeder gesendeten Mail in „Gesendet“ (Build-Patch smtp_mcp.mjs, IMAP APPEND)
-  if (o.smtp_save_sent !== false)
-    Object.assign(env, {
-      MBX_SENT_COPY: "true",
-      MBX_SENT_IMAP_HOST: "imap.mailbox.org",
-      MBX_SENT_IMAP_PORT: "993",
-      MBX_SENT_IMAP_USER: "${MBX_EMAIL}",
-      MBX_SENT_IMAP_PASSWORD: "${MBX_PASSWORD}",
-    });
+  // IMAP-Zugang für smtp-mcp (Build-Patch smtp_mcp.mjs): Zitat der beantworteten Mail bei reply_mail und,
+  // wenn eingeschaltet, Kopie jeder gesendeten Mail in „Gesendet“ (IMAP APPEND)
+  Object.assign(env, {
+    MBX_SENT_IMAP_HOST: "imap.mailbox.org",
+    MBX_SENT_IMAP_PORT: "993",
+    MBX_SENT_IMAP_USER: "${MBX_EMAIL}",
+    MBX_SENT_IMAP_PASSWORD: "${MBX_PASSWORD}",
+  });
+  if (o.smtp_save_sent !== false) env.MBX_SENT_COPY = "true";
   servers.smtp = { command: "smtp-mcp", args: [], env };
 }
 

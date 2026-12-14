@@ -101,5 +101,32 @@ check(e.r?.structuredContent?.sent === true && e.g !== undefined && /saving a co
     'Kopie scheitert: Mail trotzdem gesendet, Antwort sagt es');
 globalThis.__imapFehler = false;
 
+// Antworten: Betreff „Re: “ und Zitat der beantworteten Mail (über IMAP geholt)
+const { simpleParser } = await import(pathToFileURL(process.env.MAILPARSER).href).then((m) => m.default ?? m);
+const textOf = async (raw) => (await simpleParser(raw)).text;
+globalThis.__post = {
+    INBOX: [{ uid: 4711, id: '<hux@outlook.com>', raw: 'From: Martina Huxhagen <ma.huxhagen@bossert.de>\r\nSubject: AW: Wohnung\r\n' +
+        'Date: Mon, 14 Dec 2026 09:15:00 +0000\r\nMessage-ID: <hux@outlook.com>\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n' +
+        'Hallo,\r\n\r\npasst.\r\n' }],
+};
+e = await senden('reply_mail', { original_subject: 'AW: Wohnung', in_reply_to: '<hux@outlook.com>', from: 'dkleinhans@mailbox.org' });
+check(/^Subject: Re: Wohnung$/m.test(e.g?.raw ?? ''), 'reply_mail: AW: wird zu genau einem „Re: “');
+let t = await textOf(e.g?.raw ?? '');
+check(/^Text \d+\n\nAm Mo\., 14\.12\.2026 um 10:15 schrieb Martina Huxhagen <ma\.huxhagen@bossert\.de>:\n> Hallo,\n>\n> passt\.\n?/.test(t),
+    'reply_mail ohne quote: Original geholt, Kopfzeile ohne „> “, Zeilen mit „> “: ' + JSON.stringify(t));
+e = await senden('reply_mail', { original_subject: 'Wohnung', subject: 'Re: Re: Wohnung', in_reply_to: 'hux@outlook.com', from: 'dkleinhans@mailbox.org' });
+check(/^Subject: Re: Wohnung$/m.test(e.g?.raw ?? '') && /> passt\./.test(await textOf(e.g?.raw ?? '')),
+    'angegebener Betreff gekürzt, Message-ID ohne Klammern gefunden');
+e = await senden('reply_mail', { original_subject: 'Wohnung', in_reply_to: '<hux@outlook.com>', quote: 'eigenes', from: 'dkleinhans@mailbox.org' });
+t = await textOf(e.g?.raw ?? '');
+check(/\n> eigenes/.test(t) && !/passt/.test(t), 'quote angegeben: dieses, nichts geholt');
+e = await senden('reply_mail', { original_subject: 'Wohnung', in_reply_to: '<hux@outlook.com>', body: 'Ja.\n\n> alt\n> alt', from: 'dkleinhans@mailbox.org' });
+t = await textOf(e.g?.raw ?? '');
+check(!/passt/.test(t), 'Text mit eigenem Zitat: nichts doppelt');
+e = await senden('reply_mail', { original_subject: 'Wohnung', in_reply_to: '<fremd@x.org>', from: 'dkleinhans@mailbox.org' });
+check(e.g !== undefined && !/schrieb/.test(await textOf(e.g.raw)), 'Original nicht gefunden: Antwort ohne Zitat');
+e = await senden('send_mail', { subject: 'AW: Neu' });
+check(/^Subject: AW: Neu$/m.test(e.g?.raw ?? ''), 'send_mail: Betreff unverändert');
+
 console.log(fehler ? `${fehler} Fehler` : 'alle Prüfungen bestanden');
 process.exit(fehler ? 1 : 0);

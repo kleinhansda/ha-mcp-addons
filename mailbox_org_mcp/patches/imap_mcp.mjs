@@ -18,10 +18,17 @@
 // 4. Empfänger: to, cc und bcc nehmen je bis zu 200 Adressen statt 50, damit ein Entwurf für eine
 //    Rundmail (z. B. an einen Jahrgang, alle in Bcc) in einen Entwurf passt. Senden über smtp-mcp bleibt
 //    unverändert begrenzt.
+// 5. Antworten: Bei einem Antwort-Entwurf (in_reply_to oder reply_to_uid) setzt save_draft den Betreff
+//    selbst auf „Re: <Betreff der beantworteten Mail>“ (genau ein „Re: “, AW:/Re:-Ketten fallen weg) und
+//    hängt die beantwortete Mail mit „Am … schrieb …:“ und „> “ vor jeder Zeile unter den Text. Das
+//    Original holt der Server per IMAP (Posteingang, Gesendet, Archiv, dann die übrigen Ordner außer
+//    Papierkorb, Spam und Entwürfe). Steht im Text schon ein Zitat oder ist quote_original false, bleibt
+//    der Text, wie er ist. Code in antwort.mjs (gemeinsam mit smtp_mcp.mjs).
 //
 // Aufruf: node imap_mcp.mjs <pfad zu @ni-c/imap-mcp/dist>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { antwortCode } from './antwort.mjs';
 
 const dist = process.argv[2];
 
@@ -154,6 +161,81 @@ const schreibWerkzeuge = [
         "export function registerWriteTools(server, client, config, confirmations, approval) {\n",
         "export function registerWriteTools(server, client, config, confirmations, approval) {\n" +
         "    server = mitFehlerprotokoll(server);\n",
+    ],
+    // Antworten: Betreff „Re: “ und Zitat der beantworteten Mail (Build-Patch 5)
+    [
+        "import { buildDraft } from '../draft.js';\n",
+        "import { buildDraft } from '../draft.js';\n" +
+        "import { simpleParser as mbxSimpleParser } from 'mailparser';\n" +
+        "import { htmlToText as mbxHtmlToText } from '../analyze.js';\n",
+    ],
+    [
+        "            subject: z\n                .string()\n                .max(500)\n                .refine((v) => !/[\\r\\n]/.test(v), 'must not contain line breaks')\n                .describe('Subject line.'),\n",
+        "            subject: z\n                .string()\n                .max(500)\n                .refine((v) => !/[\\r\\n]/.test(v), 'must not contain line breaks')\n                .optional()\n" +
+        "                .describe('Subject line. Required for a new message. For a reply leave it out: the server sets ' +\n" +
+        "                '\"Re: \" plus the subject of the answered message (a given subject also gets exactly one \"Re: \").'),\n",
+    ],
+    [
+        "                .describe('Plain-text body of the message.'),\n",
+        "                .describe('Plain-text body of the message. For a reply write only your answer: the server quotes the ' +\n" +
+        "                'answered message below it (\"Am ... schrieb ...:\" and \"> \" before every line). Do not quote it yourself.'),\n",
+    ],
+    [
+        "                'the configured address the answered message was sent to, otherwise the default.'),\n",
+        "                'the configured address the answered message was sent to, otherwise the default.'),\n" +
+        "            quote_original: z\n" +
+        "                .boolean()\n" +
+        "                .optional()\n" +
+        "                .describe('Replies only: quote the answered message below the body (default true). Set false only when David asks for a reply without the original.'),\n",
+    ],
+    [
+        "async ({ to, cc, bcc, subject, body, reply_to_uid, mailbox, in_reply_to, references, from }) => run(async () => {\n",
+        "async ({ to, cc, bcc, subject, body, reply_to_uid, mailbox, in_reply_to, references, from, quote_original }) => run(async () => {\n",
+    ],
+    [
+        "        const draft = buildDraft({\n            from: senderHeader(sender),\n",
+        "        let mbxHinweis = '';\n" +
+        "        let quoted = false;\n" +
+        "        if (thread !== undefined) {\n" +
+        "            const original = await originalFinden(client, { in_reply_to, reply_to_uid, mailbox }).catch((e) => {\n" +
+        "                console.error(`imap-mcp save_draft Zitat FEHLER: ${String(e?.message ?? e).replace(/\\s+/g, ' ').slice(0, 200)}`);\n" +
+        "                return undefined;\n" +
+        "            });\n" +
+        "            subject = antwortBetreff(subject ?? original?.subject ?? '');\n" +
+        "            if (quote_original === false) {\n" +
+        "                mbxHinweis = ' No quote was added (quote_original is false).';\n" +
+        "            }\n" +
+        "            else if (hatZitat(body)) {\n" +
+        "                mbxHinweis = ' The body already contained a quote, so the answered message was not added again.';\n" +
+        "            }\n" +
+        "            else if (original !== undefined && zitatText(original) !== '') {\n" +
+        "                body = `${body.replace(/\\s+$/, '')}\\n\\n${zitatKopf(original)}\\n${zitieren(zitatText(original))}\\n`;\n" +
+        "                quoted = true;\n" +
+        "                mbxHinweis = ' The answered message was quoted below the reply (\"> \").';\n" +
+        "            }\n" +
+        "            else {\n" +
+        "                mbxHinweis = ' The answered message was not found or has no text, so no quote was added.';\n" +
+        "            }\n" +
+        "        }\n" +
+        "        else if (subject === undefined || subject.trim() === '') {\n" +
+        "            throw new ToolInputError('imap-mcp: subject is required for a new message (only replies take it from the answered message).');\n" +
+        "        }\n" +
+        "        const draft = buildDraft({\n            from: senderHeader(sender),\n",
+    ],
+    [
+        "            from: z.string().describe('Sender address of the draft.'),\n",
+        "            from: z.string().describe('Sender address of the draft.'),\n" +
+        "            subject: z.string().describe('Subject of the draft as saved.'),\n" +
+        "            quoted: z.boolean().describe('Whether the answered message was quoted below the body.'),\n",
+    ],
+    [
+        "            action: 'draft_saved',\n            from: sender,\n",
+        "            action: 'draft_saved',\n            from: sender,\n            subject,\n            quoted,\n",
+    ],
+    [
+        "            note: 'The draft is stored but not sent. This server has no way to send mail; open it in your mail client to send it.' +\n",
+        "            note: 'The draft is stored but not sent. This server has no way to send mail; open it in your mail client to send it.' +\n" +
+        "                mbxHinweis +\n",
     ],
 ];
 
@@ -291,7 +373,41 @@ async function pickSender(client, { in_reply_to, reply_to_uid, mailbox }) {
     const hit = candidates.find((address) => allowed.includes(address));
     return { from: hit ?? allowed[0], matched: hit !== undefined, found_in: foundIn };
 }
-`;
+
+// --- Patch mailbox.org MCP: beantwortete Mail für das Zitat holen ---
+async function quelleHolen(connection, uid) {
+    for await (const message of connection.fetch([uid], { source: { maxLength: 4 * 1024 * 1024 } }, { uid: true })) {
+        return message.source;
+    }
+    return undefined;
+}
+async function originalFinden(client, { in_reply_to, reply_to_uid, mailbox }) {
+    if (in_reply_to !== undefined) {
+        const { mailboxes } = await client.listMailboxes();
+        const aus = new Set(['\\\\Trash', '\\\\Junk', '\\\\Drafts']);
+        const boxes = [...new Set([
+            client.defaultMailbox,
+            ...mailboxes.filter((box) => box.specialUse === '\\\\Sent' || box.specialUse === '\\\\Archive').map((box) => box.path),
+            ...mailboxes.filter((box) => !aus.has(box.specialUse)).map((box) => box.path),
+        ])].slice(0, 30);
+        for (const box of boxes) {
+            const quelle = await client.withMailbox(box, true, async (connection) => {
+                const uids = await client.search(connection, { header: { 'message-id': in_reply_to } });
+                return uids.length === 0 ? undefined : quelleHolen(connection, uids[0]);
+            }).catch(() => undefined);
+            if (quelle !== undefined) {
+                return originalLesen(quelle);
+            }
+        }
+        return undefined;
+    }
+    if (reply_to_uid !== undefined) {
+        const quelle = await client.withMailbox(mailbox, true, (connection) => quelleHolen(connection, reply_to_uid));
+        return quelle === undefined ? undefined : originalLesen(quelle);
+    }
+    return undefined;
+}
+` + antwortCode;
 
 patchen(join(dist, 'tools', 'write.js'), schreibWerkzeuge, absenderCode);
 patchen(join(dist, 'tools', 'catalogue.js'), [
@@ -301,4 +417,4 @@ patchen(join(dist, 'schema.js'), [
     ["export const addressListParam = z\n    .array(addressParam)\n    .min(1)\n    .max(50)\n",
         "export const addressListParam = z\n    .array(addressParam)\n    .min(1)\n    .max(200)\n"],
 ]);
-console.log('imap_mcp: save_draft mit in_reply_to/references und Absender, reply_sender, bis 200 Empfänger je Feld');
+console.log('imap_mcp: save_draft mit in_reply_to/references, Absender, Re:-Betreff und Zitat, reply_sender, bis 200 Empfänger je Feld');

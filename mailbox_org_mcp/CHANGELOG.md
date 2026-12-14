@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.4 (2026-12-14)
+
+- **Antworten mit „Re: “ und Zitat, vom Server statt vom Modell:** Antwort-Entwürfe (`save_draft` mit
+  `in_reply_to` oder `reply_to_uid`) und `reply_mail` setzen den Betreff selbst auf „Re: <Betreff der
+  beantworteten Mail>“, mit genau einem „Re: “ (auch „AW:“-Ketten werden dazu). Unter den Text kommt die
+  beantwortete Mail mit „Am … schrieb …:“ und „> “ vor jeder Zeile; die App holt sie dafür per IMAP. Steht
+  im Text schon ein Zitat, bleibt er, wie er ist. Neu bei `save_draft`: `quote_original` (Standard an),
+  der Betreff ist bei Antworten optional. smtp-mcp bekommt dafür den IMAP-Zugang jetzt immer, auch wenn
+  die Kopie in „Gesendet“ aus ist.
+
 ## 0.12.3 (2026-12-12)
 
 - **Rundmails als Entwurf:** `save_draft` nimmt in `to`, `cc` und `bcc` je bis zu 200 statt 50 Adressen
