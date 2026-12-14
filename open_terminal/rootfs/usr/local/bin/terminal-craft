@@ -3,17 +3,28 @@
 # Lädt jede gewählte App in der Version aus dem Image (/etc/open-terminal/craft-versionen) aus den
 # Releases von storytold, prüft das Archiv gegen SHA256SUMS.txt des Releases und legt nur die
 # Kommandozeile nach $CRAFT_DIR/<app>-<version>/ (bleibt bei Neustarts erhalten, nicht im Backup).
-# Danach ein Link in $CRAFT_BIN. Ältere Versionen und abgewählte Apps werden entfernt.
+# Danach in $CRAFT_BIN ein Wrapper, der das Programm über craft-schutz startet (sichert vorhandene
+# Zieldateien, prüft Schriften vor Text in Pfade, weiße Vorschauen). Ältere Versionen und abgewählte
+# Apps werden entfernt.
 # Beim Start ruft run.sh das als root im Hintergrund auf; von Hand: terminal-craft vectorcraft pdfcraft
 # Ohne Argumente werden alle Apps entfernt.
 # Umgebung (für Tests): CRAFT_DIR (/data/craft), CRAFT_BIN (/usr/local/bin),
-# CRAFT_BASE (https://github.com/storytold), CRAFT_VERSIONEN (/etc/open-terminal/craft-versionen).
+# CRAFT_BASE (https://github.com/storytold), CRAFT_VERSIONEN (/etc/open-terminal/craft-versionen),
+# CRAFT_SCHUTZ (/usr/local/bin/craft-schutz).
 set -uo pipefail
 DIR=${CRAFT_DIR:-/data/craft}
 BIN=${CRAFT_BIN:-/usr/local/bin}
 BASE=${CRAFT_BASE:-https://github.com/storytold}
 VERSIONEN=${CRAFT_VERSIONEN:-/etc/open-terminal/craft-versionen}
+SCHUTZ=${CRAFT_SCHUTZ:-/usr/local/bin/craft-schutz}
+MARKE="terminal-craft: Wrapper"
 log() { echo "[craft] $*"; }
+# eigener Eintrag in $BIN: Wrapper mit Marke oder (bis 0.19.1.2) Link nach $DIR
+unser() { { [ -L "$1" ] && [[ "$(readlink "$1")" == "$DIR/"* ]]; } || { [ -f "$1" ] && grep -q "$MARKE" "$1" 2>/dev/null; }; }
+wrapper() {
+  printf '#!/bin/sh\n# %s (craft-schutz), Programm: %s\nexec \x27%s\x27 \x27%s\x27 "$@"\n' "$MARKE" "$2" "$SCHUTZ" "$2" > "$1.neu" \
+    && chmod 755 "$1.neu" && mv -f "$1.neu" "$1"
+}
 
 case "$(uname -m)" in
   x86_64) ARCH=x86_64 ;;
@@ -33,7 +44,7 @@ while read -r app version asset inner; do
   ordner="$DIR/$app-$version"
   ziel="$ordner/$cli"
   if [[ "$gewaehlt" != *" $app "* ]]; then
-    if [ -L "$BIN/$cli" ] && [[ "$(readlink "$BIN/$cli")" == "$DIR/"* ]]; then rm -f "$BIN/$cli"; fi
+    if unser "$BIN/$cli"; then rm -f "$BIN/$cli"; fi
     for alt in "$DIR/$app"-[0-9]*; do
       [ -e "$alt" ] && rm -rf "$alt" && log "$app entfernt (abgewählt): $(basename "$alt")"
     done
@@ -63,7 +74,12 @@ while read -r app version asset inner; do
     rm -rf "$tmp"
   fi
   chmod 755 "$ordner"
-  ln -sfn "$ziel" "$BIN/$cli"
+  if [ -L "$BIN/$cli" ] || [ ! -e "$BIN/$cli" ] || unser "$BIN/$cli"; then
+    rm -f "$BIN/$cli"
+    wrapper "$BIN/$cli" "$ziel"
+  else
+    log "WARNUNG: $BIN/$cli gehört nicht zu terminal-craft, nicht ersetzt"
+  fi
   for alt in "$DIR/$app"-[0-9]*; do
     [ "$alt" = "$ordner" ] || { [ -e "$alt" ] && rm -rf "$alt" && log "$app: alte Version $(basename "$alt") entfernt"; }
   done

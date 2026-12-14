@@ -153,7 +153,7 @@ RUN printf '%s\n' \
     "lightcraft ${LIGHTCRAFT_VERSION} lightcraft bin/lightcraft-cli" \
     > /etc/open-terminal/craft-versionen
 
-RUN chmod 755 /run.sh /usr/local/bin/terminal-pakete /usr/local/bin/terminal-konten /usr/local/bin/terminal-craft \
+RUN chmod 755 /run.sh /usr/local/bin/terminal-pakete /usr/local/bin/terminal-konten /usr/local/bin/terminal-craft /usr/local/bin/craft-schutz /usr/local/bin/cv-pruefen \
   && sed -i -E 's/^#?\s*UID_MIN\s.*/UID_MIN 20000/; s/^#?\s*GID_MIN\s.*/GID_MIN 20000/' /etc/login.defs \
   && grep -E '^(UID|GID)_MIN' /etc/login.defs \
   && printf '\n# Python aus ~/.venv (App Open Terminal)\n. /etc/profile.d/zz-venv.sh\n' >> /etc/bash.bashrc \

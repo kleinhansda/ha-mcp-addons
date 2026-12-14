@@ -290,6 +290,28 @@ Abstände wieder. Schriften: OFL (Lizenzen im Ordner `schriften`), Logo aus dem 
 HannesBräu.
 
 
+## Lebenslauf prüfen (`cv-pruefen`)
+
+`cv-pruefen` prüft die Daten eines Lebenslaufs im YAML/CSV-Schema des R-Templates (Skill
+bewerbung-cv-pflege), ohne etwas zu ändern:
+
+```
+cv-pruefen data_<slug>.yml                                   # nur die YAML
+cv-pruefen data_<slug>.yml dkleinhans_cv_<slug>.pdf \
+  --skills data_skills_<slug>.csv --anschreiben anschreiben_<slug>.md
+```
+
+- **YAML-Fallen:** Ein Bullet mit unzitiertem „: “ liest YAML als Schlüssel-Wert-Paar, eines mit „[“ am
+  Anfang als Liste: Die Datei parst, aber der Satz fehlt im PDF. Gemeldet mit Zeilennummer.
+- Daten als `"YYYY-MM-DD"` in Anführungszeichen (oder `today`), die festen Überschriften, `info` je
+  Station; Platzhalter wie `[TODO: …]` als Warnung.
+- **Mit PDF:** Der Anfang jedes Bullets und jede Skill-Zeile muss im PDF-Text stehen (Markdown,
+  Ligaturen und Silbentrennung werden ausgeglichen); der CV hat genau 2 Seiten.
+- Skills-CSV: Kopfzeile `data;data_lvl;tools;tools_lvl`, 4 bis 6 Zeilen, Level 1 bis 3. Anschreiben: 250
+  bis 350 Wörter, als Gedankenstrich nur „-“.
+
+Exit 1 bei Fehlern, sonst 0.
+
 ## Formulare ausfüllen (`formular`)
 
 `formular` liest Word- und PDF-Formulare aus und schreibt eine ausgefüllte Kopie; die Vorlage
@@ -397,6 +419,19 @@ lightcraft-cli render foto.dng -o foto.jpg --set light.exposure=0.5 --size 3000
 `lightcraft-cli run --import` arbeitet ohne Bibliothek: Das Original bleibt unverändert, Ergebnis ist
 nur, was `app.export` schreibt. Gerechnet wird auf dem Prozessor (Meldung `rendering on the CPU` im
 Protokoll ist normal).
+
+**Schutz (`craft-schutz`):** Die Befehle in `/usr/local/bin` sind kleine Wrapper, die das Programm über
+`craft-schutz` starten. Die Programme überschreiben vorhandene Dateien sonst ohne Rückfrage, auch die
+Eingabedatei. Deshalb:
+
+- Jede vorhandene Datei, in die ein Aufruf schreibt (`--out`, `-o`, `--export`, `path=…`, Pfade in
+  `--params` und Schritte-Dateien, Ziel von `convert`), wird vorher nach `~/.craft-sicherungen/<Zeit>/`
+  kopiert, außer unter `/tmp`. Sicherungen älter als 14 Tage fallen weg.
+- `convert` in die Eingabedatei selbst wird abgelehnt.
+- `vectorcraft-cli`: Text in Pfade (`--outline-text`, `type.createOutlines`) nur, wenn `info` keine
+  Schrift als fehlend meldet, sonst würde die Ersatzschrift eingebrannt. Bewusst mit Ersatzschrift:
+  `--fehlende-schriften-ok` anhängen.
+- `vectorcraft-cli`: PNG, JPG, WebP und TIFF ohne `--background` bekommen weißen Hintergrund.
 
 `run` öffnet die Datei, führt die Befehle der Reihe nach aus (`schritte.json` als JSON-Liste von
 `{"command": "document.find", "params": {...}}`, z. B. `document.find`, `layer.delete`,

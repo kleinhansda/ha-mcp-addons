@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Schutz um die ArtCraft-Kommandozeilen (vectorcraft-cli, photocraft-cli, pdfcraft-cli, lightcraft-cli).
+
+terminal-craft legt in /usr/local/bin statt eines Links einen kleinen Wrapper an, der dieses Skript mit
+dem echten Programm aufruft. Die Programme selbst überschreiben vorhandene Dateien ohne Rückfrage, auch
+die Eingabedatei. Dagegen hilft hier Code statt einer Regel im Prompt:
+
+1. Jede vorhandene Datei, in die der Aufruf schreiben würde, wird vorher nach
+   ~/.craft-sicherungen/<Zeit>/<Pfad> kopiert (außer unter /tmp). Sicherungen älter als 14 Tage fallen weg.
+2. `convert` in die Eingabedatei selbst wird abgelehnt.
+3. vectorcraft-cli: Text in Pfade (`--outline-text`, `type.createOutlines`) nur, wenn `info` keine Schrift
+   als fehlend meldet; sonst würde die Ersatzschrift eingebrannt. Freigabe von David:
+   `--fehlende-schriften-ok` (wird nicht weitergegeben).
+4. vectorcraft-cli: Rasterbilder (png, jpg, webp, tif) ohne `--background` bekommen `--background white`,
+   damit schwarzer Text auf transparentem Grund sichtbar bleibt.
+
+Aufruf (vom Wrapper): craft-schutz <echtes Programm> <Argumente …>
+Umgebung: CRAFT_SICHERUNG (Ordner der Sicherungen), CRAFT_SICHERUNG_TAGE (14),
+CRAFT_OHNE_SICHERUNG (Pfad-Anfang ohne Sicherung, /tmp/).
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RASTER = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
+AUSGABE_FLAGS = {"--out", "-o", "--output", "--export"}
+EINGABE_FLAGS = {"--in", "--import"}
+# Schlüssel in key=value (lightcraft, pdfcraft) und in JSON-Parametern, die eine Zieldatei nennen
+AUSGABE_SCHLUESSEL = {"path", "out", "output", "outPath", "output_path", "out_path", "diffPath", "dest", "destination"}
+FREIGABE_SCHRIFTEN = "--fehlende-schriften-ok"
+
+
+def melden(text: str) -> None:
+    print(f"[craft-schutz] {text}", file=sys.stderr)
+
+
+def json_pfade(wert, pfade: list) -> None:
+    if isinstance(wert, dict):
+        for k, v in wert.items():
+            if k in AUSGABE_SCHLUESSEL and isinstance(v, str) and v.strip():
+                pfade.append(v)
+            else:
+                json_pfade(v, pfade)
+    elif isinstance(wert, list):
+        for v in wert:
+            json_pfade(v, pfade)
+
+
+def flag_wert(args: list, i: int, flags: set):
+    """Wert eines Flags an Stelle i (`--out x` oder `--out=x`), sonst None."""
+    a = args[i]
+    for f in flags:
+        if a == f and i + 1 < len(args):
+            return args[i + 1]
+        if a.startswith(f + "="):
+            return a[len(f) + 1:]
+    return None
+
+
+def zerlegen(args: list):
+    """Unterbefehl, Positionsargumente, Ausgaben, Eingaben, Text aller Befehle (für die Schriftprüfung)."""
+    ausgaben, eingaben, positionen = [], [], []
+    befehle = []
+    sub = None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        aus = flag_wert(args, i, AUSGABE_FLAGS)
+        ein = flag_wert(args, i, EINGABE_FLAGS)
+        if aus is not None:
+            ausgaben.append(aus)
+            i += 1 if "=" in a else 2
+            continue
+        if ein is not None:
+            eingaben.append(ein)
+            i += 1 if "=" in a else 2
+            continue
+        if a in ("--params", "--commands", "--script", "--cmd") and i + 1 < len(args):
+            wert = args[i + 1]
+            text = wert
+            if a in ("--commands", "--script"):
+                try:
+                    text = Path(wert).read_text(encoding="utf-8")
+                except OSError:
+                    text = ""
+            befehle.append(text)
+            if a != "--cmd":
+                try:
+                    json_pfade(json.loads(text), ausgaben)
+                except (ValueError, TypeError):
+                    pass
+            i += 2
+            continue
+        if a.startswith("-"):
+            i += 1
+            continue
+        if "=" in a and not a.startswith("/"):
+            k, v = a.split("=", 1)
+            if k in AUSGABE_SCHLUESSEL and v:
+                ausgaben.append(v)
+            if v.startswith("{") or v.startswith("["):
+                try:
+                    json_pfade(json.loads(v), ausgaben)
+                except ValueError:
+                    pass
+            befehle.append(a)
+            i += 1
+            continue
+        if sub is None:
+            sub = a
+        else:
+            positionen.append(a)
+            befehle.append(a)
+        i += 1
+    return sub, positionen, ausgaben, eingaben, " ".join(befehle)
+
+
+def gleich(a: str, b: str) -> bool:
+    try:
+        return Path(a).resolve() == Path(b).resolve()
+    except OSError:
+        return False
+
+
+def sichern(pfade: list) -> None:
+    basis = Path(os.environ.get("CRAFT_SICHERUNG") or Path.home() / ".craft-sicherungen")
+    tage = float(os.environ.get("CRAFT_SICHERUNG_TAGE", "14"))
+    stempel = time.strftime("%Y%m%d-%H%M%S")
+    ohne = os.environ.get("CRAFT_OHNE_SICHERUNG", "/tmp/")
+    gesehen = set()
+    for p in pfade:
+        quelle = Path(p).expanduser()
+        try:
+            echt = quelle.resolve()
+        except OSError:
+            continue
+        if echt in gesehen or not echt.is_file() or (ohne and str(echt).startswith(ohne)):
+            continue
+        gesehen.add(echt)
+        ziel = basis / stempel / str(echt).lstrip("/")
+        try:
+            ziel.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(echt, ziel)
+            melden(f"vorhandene Datei wird überschrieben, Sicherung: {ziel}")
+        except OSError as e:
+            melden(f"FEHLER: Sicherung von {echt} nicht möglich ({e}); nichts ausgeführt")
+            sys.exit(3)
+    # alte Sicherungen aufräumen
+    if basis.is_dir():
+        grenze = time.time() - tage * 86400
+        for ordner in basis.iterdir():
+            try:
+                if ordner.is_dir() and ordner.stat().st_mtime < grenze:
+                    shutil.rmtree(ordner, ignore_errors=True)
+            except OSError:
+                pass
+
+
+def fehlende_schriften(echt: str, datei: str) -> list:
+    try:
+        r = subprocess.run([echt, "info", datei], capture_output=True, text=True, timeout=300)
+        daten = json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ["(info nicht lesbar)"]
+    return [f"{f.get('family')} {f.get('style', '')}".strip()
+            for f in daten.get("fonts") or [] if f.get("status") == "missing" or f.get("missing") is True]
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        melden("Aufruf: craft-schutz <programm> <argumente …>")
+        sys.exit(2)
+    echt = sys.argv[1]
+    args = sys.argv[2:]
+    name = Path(echt).name
+    freigabe = FREIGABE_SCHRIFTEN in args
+    args = [a for a in args if a != FREIGABE_SCHRIFTEN]
+    sub, pos, ausgaben, eingaben, befehle = zerlegen(args)
+
+    if sub == "convert" and len(pos) >= 2:
+        eingaben.append(pos[0])
+        ausgaben.append(pos[1])
+        if gleich(pos[0], pos[1]):
+            melden(f"FEHLER: convert in die Eingabedatei selbst ({pos[1]}); andere Zieldatei nehmen")
+            sys.exit(2)
+    if name.startswith("photocraft") and sub in ("run", "info", "convert") and pos:
+        eingaben.append(pos[0])
+        if "--in-place" in args:
+            ausgaben.append(pos[0])
+    if name.startswith("lightcraft") and sub == "render" and pos:
+        eingaben.append(pos[0])
+
+    if name.startswith("vectorcraft"):
+        quelle = (eingaben or [None])[0]
+        if quelle and ("--outline-text" in args or "type.createOutlines" in befehle) and not freigabe:
+            fehlt = fehlende_schriften(echt, quelle)
+            if fehlt:
+                melden("FEHLER: Text in Pfade umwandeln, aber diese Schriften fehlen: " + ", ".join(fehlt)
+                       + ". Sonst würde die Ersatzschrift eingebrannt. Schrift installieren (/share/fonts) "
+                       + f"oder nur mit Davids Freigabe {FREIGABE_SCHRIFTEN} anhängen.")
+                sys.exit(2)
+        raster = any(Path(p).suffix.lower() in RASTER for p in ausgaben)
+        if raster and sub in ("convert", "run") and not any(a == "--background" or a.startswith("--background=") for a in args):
+            args += ["--background", "white"]
+
+    sichern(ausgaben)
+    os.execv(echt, [echt] + args)
+
+
+if __name__ == "__main__":
+    main()

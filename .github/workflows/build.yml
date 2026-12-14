@@ -63,6 +63,12 @@ jobs:
         run: bash mailbox_org_mcp/tests/patches/run.sh
       - name: Open Terminal craft_apps (terminal-craft)
         run: bash open_terminal/tests/craft/run.sh
+      - name: Open Terminal craft-schutz (Sicherung, Schriften, Hintergrund)
+        run: bash open_terminal/tests/craft/schutz.sh
+      - name: Open Terminal cv-pruefen (YAML-Fallen, Abgleich mit dem PDF)
+        run: |
+          python3 -c "import yaml, reportlab" 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-yaml python3-reportlab
+          bash open_terminal/tests/cv/run.sh
 
   build:
     needs: common
