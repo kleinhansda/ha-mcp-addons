@@ -58,7 +58,10 @@ rechte() { # $1 Konto
   done
   setfacl -m "u:$k:---" "$OPTS" "$DATA/api_key" 2>/dev/null
   if ist_admin "$k"; then
-    setfacl -R -m "u:$k:rwX" -m "d:u:$k:rwX" "$DATA/home" 2>/dev/null
+    # Auch "user" als eigener ACL-Eintrag: Die Datei-API (läuft als "user") schreibt Hochgeladenes
+    # und gibt es dann per chown dem Konto. Ohne Eintrag bliebe "user" nur die Gruppe, und die ist
+    # in /data/home nur lesbar (chmod g+rw ändert bei ACLs nur die Maske): Datei schreibgeschützt.
+    setfacl -R -m "u:$k:rwX" -m "d:u:$k:rwX" -m u:user:rwX -m d:u:user:rwX "$DATA/home" 2>/dev/null
     # /share selbst: lesen und durchgehen. Ohne Eintrag hängt der Zugriff an den Rechten für
     # "andere"; steht /share auf 0770 (z. B. 2770 mit Besitzer 1000), scheitern alle Datei-Werkzeuge
     # des Administrators unter ~/work (Hochladen: mkdir -p, Exit 1).
