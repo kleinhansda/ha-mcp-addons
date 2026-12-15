@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.19.2.3 (2026-12-15)
+
+- **Hochgeladene Dateien im Home der Administratoren beschreibbar:** Was ein Administrator in Open WebUI ins
+  Home lädt (Dateiablage des Terminals), war danach für die Datei-Ansicht nur lesbar: Die Datei-API läuft als
+  `user`, gibt die Datei nach dem Hochladen dem Konto des Administrators, und `user` blieb nur die Gruppe mit
+  Leserecht. `user` bekommt in `/data/home` jetzt einen eigenen ACL-Eintrag (auch als Vorgabe für neue
+  Dateien). Bestehende Dateien werden beim nächsten Start repariert.
+
 ## 0.19.2.2 (2026-12-14)
 
 - **TinyTeX vor dem System-LaTeX:** Liegt ein TinyTeX im Home (`~/.TinyTeX`), steht es in der Shell
