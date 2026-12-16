@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.3 (2026-12-16)
+
+- Open Terminal 0.19.2 → 0.19.3, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.3)
+
 ## 0.19.2.3 (2026-12-15)
 
 - **Hochgeladene Dateien im Home der Administratoren beschreibbar:** Was ein Administrator in Open WebUI ins
