@@ -5,7 +5,7 @@
 - **`dokument`: neue Art `vertrag`** für Vereinbarungen und Verträge. Vertragsparteien aus `parteien`
   unter dem Titel, Unterschriftenfelder aus `unterschriften` am Ende (zu zweit nebeneinander; Ort und
   Datum vorgegeben oder als Linie zum Ausfüllen, Unterschrift als Bild oder Platz, Linie, Rolle und
-  Name), in PDF, Word und HTML. Abschnittsüberschriften sind im Vertrag kleiner. Muster
+  Name), in PDF, Word und HTML. Titel, Untertitel und Abschnittsüberschriften sind im Vertrag kleiner als im Bericht. Muster
   `beispiele/vertrag.md`. Bisher mussten Unterschriften mit Bild und `* * *` nachgebaut werden; das
   ergab eine Linie über die ganze Seitenbreite.
 - **`nummeriert: true` zeigt die Nummern jetzt auch:** Die Überschriften wurden bisher ohne Nummer

@@ -297,11 +297,11 @@
   }
   if not _leer(titel) {
     block(below: 3mm, text(font: s.titel-font, weight: s.titel-gewicht,
-      size: if art == "notiz" { 20pt } else { 30pt }, fill: s.text, titel))
+      size: if art == "notiz" { 20pt } else if art == "vertrag" { 18pt } else { 30pt }, fill: s.text, titel))
   }
-  if not _leer(untertitel) { block(below: 2mm, text(size: 13pt, fill: s.leise, weight: 300, untertitel)) }
+  if not _leer(untertitel) { block(below: 2mm, text(size: if art == "vertrag" { 10.5pt } else { 13pt }, fill: s.leise, weight: 300, untertitel)) }
   block(above: 3mm, if stil == "persoenlich" { line(length: 18mm, stroke: 1.6pt + s.akzent) } else { line(length: 100%, stroke: 0.4pt + s.linie) })
-  v(if art == "notiz" { 4mm } else { 8mm })
+  v(if art in ("notiz", "vertrag") { 5mm } else { 8mm })
   if inhaltsverzeichnis {
     outline(title: text(weight: s.kopf-gewicht)[Inhalt], indent: 1em)
     v(6mm)
