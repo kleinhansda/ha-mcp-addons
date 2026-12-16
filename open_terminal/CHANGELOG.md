@@ -5,7 +5,8 @@
 - **`dokument`: neue Art `vertrag`** für Vereinbarungen und Verträge. Vertragsparteien aus `parteien`
   unter dem Titel, Unterschriftenfelder aus `unterschriften` am Ende (zu zweit nebeneinander; Ort und
   Datum vorgegeben oder als Linie zum Ausfüllen, Unterschrift als Bild oder Platz, Linie, Rolle und
-  Name), in PDF, Word und HTML. Titel, Untertitel und Abschnittsüberschriften sind im Vertrag kleiner als im Bericht. Das Datum steht nur
+  Name), in PDF, Word und HTML. Im Vertrag: Titel 18 pt, Untertitel und Text 10,5 pt, Abschnitte 11,5 pt, Unterabschnitte
+  10,5 pt (fett). Das Datum steht nur
   bei den Unterschriften, nicht über dem Titel und nicht in der Fußzeile. Muster
   `beispiele/vertrag.md`. Bisher mussten Unterschriften mit Bild und `* * *` nachgebaut werden; das
   ergab eine Linie über die ganze Seitenbreite.

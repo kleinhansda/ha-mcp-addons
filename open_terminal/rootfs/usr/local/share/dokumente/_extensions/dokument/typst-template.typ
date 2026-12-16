@@ -40,7 +40,7 @@
     #if it.numbering != none [#counter(heading).display(it.numbering)#h(0.6em)]#it.body
   ]
   show heading.where(level: 1): set text(size: s.at("h1", default: 1.45em))
-  show heading.where(level: 2): set text(size: 1.18em)
+  show heading.where(level: 2): set text(size: s.at("h2", default: 1.18em))
   show heading.where(level: 3): set text(size: 1em)
   set list(indent: 0.2em, body-indent: 0.6em, marker: ([–], [·]))
   set enum(indent: 0.2em, body-indent: 0.6em)
@@ -237,7 +237,7 @@
              datum: none, inhaltsverzeichnis: false, nummeriert: false, absender: (:),
              titelbild: none, zeitraum: none, orte: none, parteien: (), unterschriften: (), body) = {
   // Verträge: Abschnittsüberschriften kleiner als im Bericht
-  let s = if art == "vertrag" { STILE.at(stil) + (h1: 1.12em) } else { STILE.at(stil) }
+  let s = if art == "vertrag" { STILE.at(stil) + (h1: 11.5pt, h2: 10.5pt) } else { STILE.at(stil) }
   let datum = if _leer(datum) { datetime.today().display("[day].[month].[year]") } else { datum }
   set document(title: if titel != none { titel } else { "" })
   set page(paper: "a4", margin: (left: 25mm, right: 22mm, top: 25mm, bottom: 25mm),
