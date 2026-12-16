@@ -3,6 +3,10 @@
 Neue Versionen der Apps trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.6.20 (2026-12-16)
+
+- FigCraft 0.20.0 → 0.21.0
+
 ## 1.6.19 (2026-12-11)
 
 - PhotoCraft 0.24.5 → 0.24.6
