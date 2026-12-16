@@ -249,7 +249,7 @@
     footer: context {
       set text(size: 8pt, fill: s.leise)
       grid(columns: (1fr, auto),
-        if s.claim != none { text(tracking: 1pt, size: 6.5pt, s.claim) } else { datum },
+        if s.claim != none { text(tracking: 1pt, size: 6.5pt, s.claim) } else if art == "vertrag" { [] } else { datum },
         [#counter(page).display() / #counter(page).final().first()])
     })
   show: _grundlage.with(s)
@@ -284,12 +284,15 @@
     v(2mm)
   } else if stil == "hannesbraeu" {
     grid(columns: (1fr, 22mm), align: (left + bottom, right + top),
-      text(size: 8pt, weight: 300, tracking: 1.2pt, fill: s.leise)[HANNESBRÄU · #if kopfzeile.len() > 0 { upper(kopfzeile.join(" · ")) } else { datum }],
+      text(size: 8pt, weight: 300, tracking: 1.2pt, fill: s.leise)[HANNESBRÄU#if kopfzeile.len() > 0 [ · #upper(kopfzeile.join(" · "))] else if art != "vertrag" [ · #datum]],
       image(s.logo, width: 22mm))
     v(if art == "notiz" { 4mm } else { 10mm })
   } else {
     if kopfzeile.len() > 0 {
       text(size: 8pt, fill: s.leise, tracking: 0.4pt, upper(kopfzeile.join(" · ")))
+    } else if art == "vertrag" {
+      // Verträge: Datum gehört zu den Unterschriften, nicht über den Titel
+      if not _leer(autor) { text(size: 8pt, fill: s.leise, tracking: 0.4pt, upper(autor)) }
     } else {
       text(size: 8pt, fill: s.leise, tracking: 0.4pt, upper[#if not _leer(autor) [#autor · ]#datum])
     }
