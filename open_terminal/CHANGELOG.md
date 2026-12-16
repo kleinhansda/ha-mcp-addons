@@ -1,5 +1,16 @@
 # Änderungen
 
+## 0.19.3.1 (2026-12-16)
+
+- **`dokument`: neue Art `vertrag`** für Vereinbarungen und Verträge. Vertragsparteien aus `parteien`
+  unter dem Titel, Unterschriftenfelder aus `unterschriften` am Ende (zu zweit nebeneinander; Ort und
+  Datum vorgegeben oder als Linie zum Ausfüllen, Unterschrift als Bild oder Platz, Linie, Rolle und
+  Name), in PDF, Word und HTML. Abschnittsüberschriften sind im Vertrag kleiner. Muster
+  `beispiele/vertrag.md`. Bisher mussten Unterschriften mit Bild und `* * *` nachgebaut werden; das
+  ergab eine Linie über die ganze Seitenbreite.
+- **`nummeriert: true` zeigt die Nummern jetzt auch:** Die Überschriften wurden bisher ohne Nummer
+  gesetzt.
+
 ## 0.19.3 (2026-12-16)
 
 - Open Terminal 0.19.2 → 0.19.3, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.3)

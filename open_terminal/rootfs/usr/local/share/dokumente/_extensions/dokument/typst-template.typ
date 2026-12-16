@@ -1,5 +1,5 @@
 // Quarto-Erweiterung „dokument“ (Typst-Teil): Briefe nach DIN 5008 (Form B), Anschreiben, Berichte,
-// Notizen und Reiseberichte. Stile: "persoenlich" (angelehnt an IBM Carbon: IBM Plex, Grau 100,
+// Notizen, Reiseberichte und Verträge (Parteien, Unterschriften). Stile: "persoenlich" (angelehnt an IBM Carbon: IBM Plex, Grau 100,
 // Blau 60) und "hannesbraeu" (HannesBräu-Designsystem: monochrom, Nunito Sans statt Avenir Next,
 // Crimson Pro statt Athelas). Aufruf normalerweise über `dokument` (Quarto → Typst → PDF);
 // typst-show.typ übergibt die Angaben aus dem YAML-Kopf. Diese Datei ist eine Pandoc-Vorlage:
@@ -37,9 +37,9 @@
   set heading(numbering: none)
   show heading: it => block(above: 1.6em, below: 0.7em, sticky: true)[
     #set text(weight: s.kopf-gewicht, fill: s.text)
-    #it.body
+    #if it.numbering != none [#counter(heading).display(it.numbering)#h(0.6em)]#it.body
   ]
-  show heading.where(level: 1): set text(size: 1.45em)
+  show heading.where(level: 1): set text(size: s.at("h1", default: 1.45em))
   show heading.where(level: 2): set text(size: 1.18em)
   show heading.where(level: 3): set text(size: 1em)
   set list(indent: 0.2em, body-indent: 0.6em, marker: ([–], [·]))
@@ -190,14 +190,54 @@
   if verteiler.len() > 0 { v(1em); text(weight: s.kopf-gewicht)[Verteiler]; linebreak(); _zeilen(verteiler) }
 }
 
+// ---------------------------------------------------------------- Vertrag: Parteien und Unterschriften
+
+// Vertragsparteien unter dem Titel: Rolle links, Name und Anschrift rechts.
+#let _parteien(s, parteien) = if parteien.len() > 0 {
+  grid(columns: (34mm, 1fr), row-gutter: 3mm, column-gutter: 4mm,
+    ..parteien.map(p => (
+      text(weight: s.kopf-gewicht, p.at("rolle", default: [])),
+      _zeilen((p.at("name", default: none), p.at("anschrift", default: none))),
+    )).flatten())
+  v(8mm)
+}
+
+// Eine Unterschrift: Ort und Datum (vorgegeben oder als Linie zum Ausfüllen), Platz bzw. Bild für
+// die Unterschrift, Linie, darunter Rolle und Name. Breite = Spalte (zwei nebeneinander).
+#let _unterschrift(s, u) = block(width: 100%, breakable: false, {
+  set text(size: 0.92em)
+  let ort = u.at("ort", default: none)
+  let datum = u.at("datum", default: none)
+  let od = (ort, datum).filter(x => not _leer(x))
+  block(height: 8mm, width: 100%, align(bottom + left, if od.len() > 0 { od.join(", ") }))
+  line(length: 100%, stroke: 0.4pt + s.linie)
+  text(size: 0.85em, fill: s.leise)[Ort, Datum]
+  block(height: 16mm, width: 100%, align(bottom + left,
+    if u.at("bild", default: none) != none { image(u.bild, height: 14mm) }))
+  line(length: 100%, stroke: 0.5pt + s.text)
+  v(0.6mm)
+  let rolle = u.at("rolle", default: none)
+  let name = u.at("name", default: none)
+  if not _leer(rolle) { text(fill: s.leise, rolle) }
+  if not _leer(rolle) and not _leer(name) { linebreak() }
+  if not _leer(name) { name }
+})
+
+#let _unterschriften(s, liste) = if liste.len() > 0 {
+  v(10mm)
+  grid(columns: (1fr, 1fr), column-gutter: 16mm, row-gutter: 10mm,
+    ..liste.map(u => _unterschrift(s, u)))
+}
+
 // ---------------------------------------------------------------- Bericht, Notiz und Reisebericht
 
 // Reisebericht: Titelbild über die volle Breite, Zeitraum und Orte statt Autor, je Tag eine
 // Überschrift erster Ebene; Fotos als Abbildungen, mehrere nebeneinander mit ::: {layout-ncol=2}.
 #let bericht(stil: "persoenlich", art: "bericht", titel: none, untertitel: none, autor: none,
              datum: none, inhaltsverzeichnis: false, nummeriert: false, absender: (:),
-             titelbild: none, zeitraum: none, orte: none, body) = {
-  let s = STILE.at(stil)
+             titelbild: none, zeitraum: none, orte: none, parteien: (), unterschriften: (), body) = {
+  // Verträge: Abschnittsüberschriften kleiner als im Bericht
+  let s = if art == "vertrag" { STILE.at(stil) + (h1: 1.12em) } else { STILE.at(stil) }
   let datum = if _leer(datum) { datetime.today().display("[day].[month].[year]") } else { datum }
   set document(title: if titel != none { titel } else { "" })
   set page(paper: "a4", margin: (left: 25mm, right: 22mm, top: 25mm, bottom: 25mm),
@@ -266,7 +306,9 @@
     outline(title: text(weight: s.kopf-gewicht)[Inhalt], indent: 1em)
     v(6mm)
   }
+  _parteien(s, parteien)
   body
+  _unterschriften(s, unterschriften)
 }
 
 // Eigene Fassungen der Pandoc-Elemente, gestaltet in _grundlage
