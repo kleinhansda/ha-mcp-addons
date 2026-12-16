@@ -209,11 +209,11 @@
   let ort = u.at("ort", default: none)
   let datum = u.at("datum", default: none)
   let od = (ort, datum).filter(x => not _leer(x))
-  block(height: 8mm, width: 100%, align(bottom + left, if od.len() > 0 { od.join(", ") }))
+  block(height: 6mm, width: 100%, align(bottom + left, if od.len() > 0 { od.join(", ") }))
   line(length: 100%, stroke: 0.4pt + s.linie)
   text(size: 0.85em, fill: s.leise)[Ort, Datum]
-  block(height: 16mm, width: 100%, align(bottom + left,
-    if u.at("bild", default: none) != none { image(u.bild, height: 14mm) }))
+  block(height: 12mm, width: 100%, align(bottom + left,
+    if u.at("bild", default: none) != none { image(u.bild, height: 11mm) }))
   line(length: 100%, stroke: 0.5pt + s.text)
   v(0.6mm)
   let rolle = u.at("rolle", default: none)
@@ -224,8 +224,8 @@
 })
 
 #let _unterschriften(s, liste) = if liste.len() > 0 {
-  v(10mm)
-  grid(columns: (1fr, 1fr), column-gutter: 16mm, row-gutter: 10mm,
+  v(8mm)
+  grid(columns: (1fr, 1fr), column-gutter: 16mm, row-gutter: 7mm,
     ..liste.map(u => _unterschrift(s, u)))
 }
 
