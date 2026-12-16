@@ -1,6 +1,6 @@
 // Übergibt die Angaben aus dem YAML-Kopf an dokument() aus typst-template.typ. Deutsche Schlüssel
 // (titel über title, untertitel, autor, datum) haben Vorrang; subtitle, author und date gehen auch.
-// Bildpfade (titelbild, unterschrift-bild) werden hier gelesen, also relativ zum Dokument.
+// Bildpfade (titelbild, unterschrift-bild, unterschriften[].bild) werden hier gelesen, also relativ zum Dokument.
 #show: dokument.with(
   stil: "$if(stil)$$stil$$else$persoenlich$endif$",
   art: "$if(art)$$art$$else$bericht$endif$",
@@ -27,6 +27,8 @@ $endif$$if(absender.web)$    web: [#[]$absender.web$],
 $endif$$if(absender.ansprechpartner)$    ansprechpartner: [#[]$absender.ansprechpartner$],
 $endif$$if(absender.fusszeile)$    fusszeile: ($for(absender.fusszeile)$($for(it)$[#[]$it$],$endfor$),$endfor$),
 $endif$  ),
+$endif$$if(parteien)$  parteien: ($for(parteien)$(art: "partei",$if(it.rolle)$ rolle: [#[]$it.rolle$],$endif$$if(it.name)$ name: [#[]$it.name$],$endif$$if(it.anschrift)$ anschrift: [#[]$it.anschrift$],$endif$),$endfor$),
+$endif$$if(unterschriften)$  unterschriften: ($for(unterschriften)$(art: "unterschrift",$if(it.rolle)$ rolle: [#[]$it.rolle$],$endif$$if(it.name)$ name: [#[]$it.name$],$endif$$if(it.ort)$ ort: [#[]$it.ort$],$endif$$if(it.datum)$ datum: [#[]$it.datum$],$endif$$if(it.bild)$ bild: read("$it.bild$", encoding: none),$endif$),$endfor$),
 $endif$$if(empfaenger)$  empfaenger: ($for(empfaenger)$[#[]$empfaenger$],$endfor$),
 $endif$$if(ruecksendung)$  ruecksendung: [#[]$ruecksendung$],
 $endif$$if(betreff)$  betreff: [#[]$betreff$],

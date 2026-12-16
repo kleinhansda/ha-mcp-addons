@@ -8,8 +8,9 @@
   dokument --liste                          # Stile, Arten, Absender
   (im YAML-Kopf geht statt --absender auch `absender: verein`)
 
-Arten: brief (DIN 5008, Form B), anschreiben, bericht, notiz, reise. Stile: persoenlich, dazu
-hannesbraeu für alle, die einen Absender hannesbraeu.yaml haben.
+Arten: brief (DIN 5008, Form B), anschreiben, bericht, notiz, reise, vertrag (Parteien und
+Unterschriften aus dem Kopf). Stil = Erscheinungsbild: persoenlich, dazu hannesbraeu für alle, die
+einen Absender hannesbraeu.yaml haben.
 Absender: jede Person hat ihre eigenen in ~/dokumente/absender/ (Administratoren:
 /share/dokumente/absender/). Briefe und Anschreiben nehmen ich.yaml, wenn nichts anderes angegeben
 ist; fehlt sie, bricht dokument mit einem Hinweis ab. Muster: /usr/local/share/dokumente/absender/.
@@ -34,7 +35,7 @@ BASIS = Path(os.environ.get("DOKUMENT_BASIS", "/usr/local/share/dokumente"))
 ERWEITERUNG = BASIS / "_extensions" / "dokument"
 ADMIN_HOME = Path("/data/home")
 STILE = ("persoenlich", "hannesbraeu")
-ARTEN = ("brief", "anschreiben", "bericht", "notiz", "reise")
+ARTEN = ("brief", "anschreiben", "bericht", "notiz", "reise", "vertrag")
 BRIEFARTEN = ("brief", "anschreiben")
 FORMATE = {"pdf": "dokument-typst", "docx": "dokument-docx", "html": "dokument-html"}
 ENDUNGEN = (".md", ".qmd", ".markdown")

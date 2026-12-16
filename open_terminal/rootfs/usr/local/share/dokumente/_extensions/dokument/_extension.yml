@@ -18,9 +18,11 @@ contributes:
       filters:
         - stil.lua
         - brief.lua
+        - vertrag.lua
     html:
       minimal: true
       embed-resources: true
       filters:
         - stil.lua
         - brief.lua
+        - vertrag.lua

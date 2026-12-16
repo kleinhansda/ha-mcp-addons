@@ -1,5 +1,5 @@
 // Quarto-Erweiterung „dokument“ (Typst-Teil): Briefe nach DIN 5008 (Form B), Anschreiben, Berichte,
-// Notizen und Reiseberichte. Stile: "persoenlich" (angelehnt an IBM Carbon: IBM Plex, Grau 100,
+// Notizen, Reiseberichte und Verträge (Parteien, Unterschriften). Stile: "persoenlich" (angelehnt an IBM Carbon: IBM Plex, Grau 100,
 // Blau 60) und "hannesbraeu" (HannesBräu-Designsystem: monochrom, Nunito Sans statt Avenir Next,
 // Crimson Pro statt Athelas). Aufruf normalerweise über `dokument` (Quarto → Typst → PDF);
 // typst-show.typ übergibt die Angaben aus dem YAML-Kopf. Diese Datei ist eine Pandoc-Vorlage:
@@ -37,10 +37,10 @@
   set heading(numbering: none)
   show heading: it => block(above: 1.6em, below: 0.7em, sticky: true)[
     #set text(weight: s.kopf-gewicht, fill: s.text)
-    #it.body
+    #if it.numbering != none [#counter(heading).display(it.numbering)#h(0.6em)]#it.body
   ]
-  show heading.where(level: 1): set text(size: 1.45em)
-  show heading.where(level: 2): set text(size: 1.18em)
+  show heading.where(level: 1): set text(size: s.at("h1", default: 1.45em))
+  show heading.where(level: 2): set text(size: s.at("h2", default: 1.18em))
   show heading.where(level: 3): set text(size: 1em)
   set list(indent: 0.2em, body-indent: 0.6em, marker: ([–], [·]))
   set enum(indent: 0.2em, body-indent: 0.6em)
@@ -190,14 +190,54 @@
   if verteiler.len() > 0 { v(1em); text(weight: s.kopf-gewicht)[Verteiler]; linebreak(); _zeilen(verteiler) }
 }
 
+// ---------------------------------------------------------------- Vertrag: Parteien und Unterschriften
+
+// Vertragsparteien unter dem Titel: Rolle links, Name und Anschrift rechts.
+#let _parteien(s, parteien) = if parteien.len() > 0 {
+  grid(columns: (34mm, 1fr), row-gutter: 3mm, column-gutter: 4mm,
+    ..parteien.map(p => (
+      text(weight: s.kopf-gewicht, p.at("rolle", default: [])),
+      _zeilen((p.at("name", default: none), p.at("anschrift", default: none))),
+    )).flatten())
+  v(8mm)
+}
+
+// Eine Unterschrift: Ort und Datum (vorgegeben oder als Linie zum Ausfüllen), Platz bzw. Bild für
+// die Unterschrift, Linie, darunter Rolle und Name. Breite = Spalte (zwei nebeneinander).
+#let _unterschrift(s, u) = block(width: 100%, breakable: false, {
+  set text(size: 0.92em)
+  let ort = u.at("ort", default: none)
+  let datum = u.at("datum", default: none)
+  let od = (ort, datum).filter(x => not _leer(x))
+  block(height: 6mm, width: 100%, align(bottom + left, if od.len() > 0 { od.join(", ") }))
+  line(length: 100%, stroke: 0.4pt + s.linie)
+  text(size: 0.85em, fill: s.leise)[Ort, Datum]
+  block(height: 12mm, width: 100%, align(bottom + left,
+    if u.at("bild", default: none) != none { image(u.bild, height: 11mm) }))
+  line(length: 100%, stroke: 0.5pt + s.text)
+  v(0.6mm)
+  let rolle = u.at("rolle", default: none)
+  let name = u.at("name", default: none)
+  if not _leer(rolle) { text(fill: s.leise, rolle) }
+  if not _leer(rolle) and not _leer(name) { linebreak() }
+  if not _leer(name) { name }
+})
+
+#let _unterschriften(s, liste) = if liste.len() > 0 {
+  v(8mm)
+  grid(columns: (1fr, 1fr), column-gutter: 16mm, row-gutter: 7mm,
+    ..liste.map(u => _unterschrift(s, u)))
+}
+
 // ---------------------------------------------------------------- Bericht, Notiz und Reisebericht
 
 // Reisebericht: Titelbild über die volle Breite, Zeitraum und Orte statt Autor, je Tag eine
 // Überschrift erster Ebene; Fotos als Abbildungen, mehrere nebeneinander mit ::: {layout-ncol=2}.
 #let bericht(stil: "persoenlich", art: "bericht", titel: none, untertitel: none, autor: none,
              datum: none, inhaltsverzeichnis: false, nummeriert: false, absender: (:),
-             titelbild: none, zeitraum: none, orte: none, body) = {
-  let s = STILE.at(stil)
+             titelbild: none, zeitraum: none, orte: none, parteien: (), unterschriften: (), body) = {
+  // Verträge: Abschnittsüberschriften kleiner als im Bericht
+  let s = if art == "vertrag" { STILE.at(stil) + (h1: 11.5pt, h2: 10.5pt) } else { STILE.at(stil) }
   let datum = if _leer(datum) { datetime.today().display("[day].[month].[year]") } else { datum }
   set document(title: if titel != none { titel } else { "" })
   set page(paper: "a4", margin: (left: 25mm, right: 22mm, top: 25mm, bottom: 25mm),
@@ -209,7 +249,7 @@
     footer: context {
       set text(size: 8pt, fill: s.leise)
       grid(columns: (1fr, auto),
-        if s.claim != none { text(tracking: 1pt, size: 6.5pt, s.claim) } else { datum },
+        if s.claim != none { text(tracking: 1pt, size: 6.5pt, s.claim) } else if art == "vertrag" { [] } else { datum },
         [#counter(page).display() / #counter(page).final().first()])
     })
   show: _grundlage.with(s)
@@ -244,12 +284,15 @@
     v(2mm)
   } else if stil == "hannesbraeu" {
     grid(columns: (1fr, 22mm), align: (left + bottom, right + top),
-      text(size: 8pt, weight: 300, tracking: 1.2pt, fill: s.leise)[HANNESBRÄU · #if kopfzeile.len() > 0 { upper(kopfzeile.join(" · ")) } else { datum }],
+      text(size: 8pt, weight: 300, tracking: 1.2pt, fill: s.leise)[HANNESBRÄU#if kopfzeile.len() > 0 [ · #upper(kopfzeile.join(" · "))] else if art != "vertrag" [ · #datum]],
       image(s.logo, width: 22mm))
     v(if art == "notiz" { 4mm } else { 10mm })
   } else {
     if kopfzeile.len() > 0 {
       text(size: 8pt, fill: s.leise, tracking: 0.4pt, upper(kopfzeile.join(" · ")))
+    } else if art == "vertrag" {
+      // Verträge: Datum gehört zu den Unterschriften, nicht über den Titel
+      if not _leer(autor) { text(size: 8pt, fill: s.leise, tracking: 0.4pt, upper(autor)) }
     } else {
       text(size: 8pt, fill: s.leise, tracking: 0.4pt, upper[#if not _leer(autor) [#autor · ]#datum])
     }
@@ -257,16 +300,18 @@
   }
   if not _leer(titel) {
     block(below: 3mm, text(font: s.titel-font, weight: s.titel-gewicht,
-      size: if art == "notiz" { 20pt } else { 30pt }, fill: s.text, titel))
+      size: if art == "notiz" { 20pt } else if art == "vertrag" { 18pt } else { 30pt }, fill: s.text, titel))
   }
-  if not _leer(untertitel) { block(below: 2mm, text(size: 13pt, fill: s.leise, weight: 300, untertitel)) }
+  if not _leer(untertitel) { block(below: 2mm, text(size: if art == "vertrag" { 10.5pt } else { 13pt }, fill: s.leise, weight: 300, untertitel)) }
   block(above: 3mm, if stil == "persoenlich" { line(length: 18mm, stroke: 1.6pt + s.akzent) } else { line(length: 100%, stroke: 0.4pt + s.linie) })
-  v(if art == "notiz" { 4mm } else { 8mm })
+  v(if art in ("notiz", "vertrag") { 5mm } else { 8mm })
   if inhaltsverzeichnis {
     outline(title: text(weight: s.kopf-gewicht)[Inhalt], indent: 1em)
     v(6mm)
   }
+  _parteien(s, parteien)
   body
+  _unterschriften(s, unterschriften)
 }
 
 // Eigene Fassungen der Pandoc-Elemente, gestaltet in _grundlage

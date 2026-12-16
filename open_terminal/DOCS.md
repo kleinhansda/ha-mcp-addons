@@ -241,6 +241,10 @@ dokument --liste                               # Stile, Arten, eigene Absender
 | `bericht` | Titelblock, optional Titelbild, Inhaltsverzeichnis (`inhaltsverzeichnis: true`) und Nummerierung, Kopf- und Fußzeile |
 | `notiz` | kurzer Titelblock, eine Seite |
 | `reise` | Reisebericht: Titelbild über die volle Breite, Zeitraum und Orte, je Tag eine Überschrift, Fotos mit Bildunterschrift ohne Nummer |
+| `vertrag` | Vereinbarung oder Vertrag: Titelblock, Vertragsparteien (`parteien`: Rolle, Name, Anschrift) unter dem Titel, kleinere Abschnittsüberschriften (mit `nummeriert: true` durchnummeriert), am Ende Unterschriftenfelder (`unterschriften`) zu zweit nebeneinander: Ort und Datum (vorgegeben oder Linie zum Ausfüllen), Platz oder Bild für die Unterschrift, Linie, Rolle und Name. Muster: `beispiele/vertrag.md` |
+
+`stil` ist nur das Erscheinungsbild, `art` die Dokumentart: ein Vertrag ist `art: vertrag` mit
+`stil: persoenlich` (oder `hannesbraeu`).
 
 | Stil | Gestaltung |
 |---|---|
