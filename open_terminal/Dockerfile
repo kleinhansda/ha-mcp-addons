@@ -92,12 +92,15 @@ RUN chmod 755 /usr/local/bin/werkzeug-pruefen \
   && if werkzeug-pruefen "$t/kaputt.py" > "$t/out.txt"; then cat "$t/out.txt"; exit 1; fi \
   && grep -c '^FEHLER' "$t/out.txt" | grep -qx 3 && rm -rf "$t"
 
-# Formulare (formular): eigene venv mit festen Paketen und Prüfsummen, damit die Pakete des
-# Images unberührt bleiben; danach Selbsttest mit den Beispielformularen.
+# Formulare (formular) und PDF-Prüfung (pdf-pruefen, pdfplumber): eigene venv mit festen Paketen und
+# Prüfsummen, damit die Pakete des Images unberührt bleiben; danach Selbsttests.
 RUN python3 -m venv /opt/formular \
   && /opt/formular/bin/pip install --no-cache-dir --require-hashes -r /usr/local/share/formular/requirements.txt \
   && chmod 755 /usr/local/bin/formular \
-  && /opt/formular/bin/python3 /usr/local/share/formular/test.py
+  && /opt/formular/bin/python3 /usr/local/share/formular/test.py \
+  && chmod 755 /usr/local/bin/pdf-pruefen \
+  && /opt/formular/bin/python3 /usr/local/share/pdf-pruefen/test.py /tmp/pdf-pruefen-test \
+  && rm -rf /tmp/pdf-pruefen-test
 
 # Fotos (foto) und Flaschenetiketten (etikett): Bildbearbeitung aus Foto MCP (OpenCV, MediaPipe,
 # Quellen per sync_common.py aus foto_mcp) in eigener venv mit festen Paketen und Prüfsummen
