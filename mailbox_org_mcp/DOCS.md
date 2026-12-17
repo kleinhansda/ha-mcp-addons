@@ -86,6 +86,7 @@ den Servern (uid 1000) dort Schreibrechte.
 | ------ | ---------------------------------------------------------------------------------------- |
 | Mail   | `get_attachments` speichert Anhänge nach `mbox/inbox/` (bei `essential_tools` zusätzlich freigeschaltet) |
 | Senden | Anhänge nur aus `mbox/outbox/`, nur Dateiname ohne Ordner, mit Typprüfung von smtp-mcp           |
+| Entwurf | `save_draft` mit `attachments`: dieselben Regeln wie beim Senden (nur `mbox/outbox/`, Typprüfung, bis 10 Dateien je 5 MB) |
 | Drive  | `work_list` listet den Arbeitsordner, `drive_to_work` kopiert Dateien beliebigen Typs (bis 100 MiB, Ordner nicht rekursiv, höchstens 50) nach `mbox/inbox/`. Mit `drive_write` zusätzlich `work_to_drive` (z. B. Ergebnisse aus `mbox/outbox/` ins Drive) |
 
 Im Arbeitsordner wird nie überschrieben: bei gleichem Namen heißt die Kopie
@@ -180,6 +181,11 @@ Authentifizierung **Keine**.
   das Modell: Er holt die Mail per IMAP (Posteingang, Gesendet, Archiv, dann die übrigen Ordner außer
   Papierkorb, Spam und Entwürfen). Steht im Text schon ein Zitat, kommt keins dazu; findet sich die Mail
   nicht, geht die Antwort ohne Zitat. Ohne Zitat: `save_draft` mit `quote_original: false`.
+  Fehlen `in_reply_to` und `reply_to_uid`, beginnt der Betreff aber mit „Re:“ oder „AW:“, wird er
+  ebenfalls auf ein „Re: “ gekürzt, und das Ergebnis sagt dem Modell, dass Verlauf und Zitat fehlen.
+- **Entwürfe mit Anhang:** `save_draft` nimmt `attachments` (Dateinamen in `mbox/outbox/`, ohne Ordner).
+  Der Entwurf liegt dann mit Text und Dateien in „Entwürfe“ und geht aus dem Mailprogramm mit Anhang
+  raus. Geprüft wird wie beim Senden: keine Links, keine Programme, nur erlaubte Dateitypen.
 - **Rundmails als Entwurf:** `save_draft` nimmt in `to`, `cc` und `bcc` je bis zu 200 Adressen. Für eine
   Rundmail die eigene Adresse in `to` und alle anderen in `bcc`, dann sieht niemand die übrigen Adressen.
   Senden über smtp-mcp bleibt auf `smtp_allowed_recipients` und höchstens 10 Empfänger je Mail begrenzt;

@@ -15,7 +15,7 @@ node -e "import(require('url').pathToFileURL(process.argv[1]).href).then(m => { 
 echte_mailparser="$(node -e "console.log(require.resolve('mailparser',{paths:[process.argv[1]]}))" "$tmp/node_modules/@ni-c/imap-mcp")"
 for p in imap smtp; do
   dist="$tmp/node_modules/@ni-c/$p-mcp/dist"
-  extra=""; [ "$p" = smtp ] && extra="$PWD/imapflow_fake.mjs $echte_mailparser"
+  extra="$tmp/node_modules/@ni-c/smtp-mcp/dist"; [ "$p" = smtp ] && extra="$PWD/imapflow_fake.mjs $echte_mailparser"
   node "../../patches/${p}_mcp.mjs" "$dist" $extra
   if node "../../patches/${p}_mcp.mjs" "$dist" $extra 2>/dev/null; then
     echo "FEHLER: zweiter Lauf von ${p}_mcp.mjs hätte abbrechen müssen"; exit 1
@@ -23,6 +23,12 @@ for p in imap smtp; do
 done
 export MBX_SENDERS_FILE="$tmp/absender.json"
 export TZ=Europe/Berlin   # Uhrzeit in der Zitat-Kopfzeile
+export MBX_DRAFT_ATTACHMENT_DIR="$tmp/outbox"   # Anhänge für save_draft
+mkdir -p "$MBX_DRAFT_ATTACHMENT_DIR"
+printf '%%PDF-1.4\n%%Test\n' > "$MBX_DRAFT_ATTACHMENT_DIR/vertrag_v3.pdf"
+printf '%%PDF-1.4\n' > "$MBX_DRAFT_ATTACHMENT_DIR/Übergabe Kriegkstraße.pdf"
+printf '\x7fELF' > "$MBX_DRAFT_ATTACHMENT_DIR/tarnung.pdf"
+ln -s /etc/passwd "$MBX_DRAFT_ATTACHMENT_DIR/link.pdf"
 MBX_FROM_ADDRESSES="dkleinhans@mailbox.org, mail@ddsk.cloud" MBX_FROM_NAME="David Kleinhans" \
   node test_imap.mjs "$tmp/node_modules/@ni-c/imap-mcp/dist"
 MBX_FROM_ADDRESSES="" MBX_FROM_NAME="" node test_imap.mjs "$tmp/node_modules/@ni-c/imap-mcp/dist" ohne

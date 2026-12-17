@@ -185,8 +185,41 @@ if (ohne) {
         'Original nicht gefunden: Entwurf ohne Zitat, Betreff aus der Angabe');
     e = await rufen('save_draft', { to: ['a@b.de'], body: 'Hallo' });
     check(e.r?.isError === true && e.raw === '' && /subject is required/.test(e.text), 'neue Mail ohne Betreff: Fehler');
-    e = await draft({});
-    check(e.sc?.subject === 'AW: Wohnung' && e.sc?.quoted === false && text(e.raw) === basis.body, 'neue Mail: Betreff und Text unverändert');
+    e = await draft({ subject: 'Wohnung' });
+    check(e.sc?.subject === 'Wohnung' && e.sc?.quoted === false && text(e.raw) === basis.body && !/NOT linked/.test(e.sc?.note ?? ''),
+        'neue Mail: Betreff und Text unverändert');
+    e = await draft({ subject: 'Re: AW: Wohnung' });
+    check(e.sc?.subject === 'Re: Wohnung' && e.sc?.quoted === false && /NOT linked/.test(e.sc?.note ?? '') && !/^In-Reply-To:/m.test(e.raw),
+        'Antwort-Betreff ohne in_reply_to: ein „Re: “ und Hinweis auf fehlenden Verlauf');
+
+    // Anhänge (Build-Patch 6)
+    const teil = (raw, n) => raw.split(/\r\n--=_mbx_[0-9a-f-]+\r\n/)[n] ?? '';
+    e = await draft({ in_reply_to: '<hux@outlook.com>', attachments: ['vertrag_v3.pdf'] });
+    check(/^Content-Type: multipart\/mixed; boundary="=_mbx_/m.test(e.raw) && e.sc?.attachments?.join() === 'vertrag_v3.pdf',
+        'Anhang: multipart/mixed, Name im Ergebnis');
+    const pdf = teil(e.raw, 2);
+    check(/^Content-Type: application\/pdf; name="vertrag_v3\.pdf"\r\nContent-Disposition: attachment; filename="vertrag_v3\.pdf"/.test(pdf) &&
+        Buffer.from(pdf.split('\r\n\r\n')[1].split('\r\n--')[0].replace(/\s+/g, ''), 'base64').toString('utf8') === '%PDF-1.4\n%Test\n',
+        'Anhang: Kopf und Inhalt der PDF');
+    const textteil = e.raw.split(/\r\n\r\n--=_mbx_[0-9a-f-]+\r\n/)[1] ?? '';
+    check(/^Am .* schrieb Martina Huxhagen/m.test(Buffer.from(textteil.split('\r\n\r\n')[1].split('\r\n--')[0].replace(/\s+/g, ''), 'base64').toString('utf8')) &&
+        /^In-Reply-To: <hux@outlook\.com>$/m.test(e.raw) && e.raw.trimEnd().endsWith('--'),
+        'Anhang: Text mit Zitat, Verlauf, Abschlussgrenze');
+    e = await draft({ attachments: ['Übergabe Kriegkstraße.pdf'] });
+    check(/filename\*=UTF-8''%C3%9Cbergabe%20Kriegkstra%C3%9Fe\.pdf/.test(e.raw) && /name="=\?UTF-8\?/.test(e.raw), 'Anhang mit Umlaut: RFC 2231 / encoded-word');
+    for (const [name, was] of [['../geheim.pdf', 'Pfad'], ['fehlt.pdf', 'fehlt'], ['tarnung.pdf', 'Programm als PDF'], ['link.pdf', 'Link'], ['skript.sh', 'Typ']]) {
+        e = await draft({ attachments: [name] });
+        check(e.r?.isError === true && e.raw === '' && /^imap-mcp/.test(e.text) && !/SMTP_ATTACHMENT_DIR/.test(e.text), `Anhang abgelehnt (${was}): ${e.text.slice(0, 90)}`);
+    }
+    e = await draft({ attachments: Array.from({ length: 11 }, () => 'vertrag_v3.pdf') });
+    check(e.schemaFehler === true, 'mehr als 10 Anhänge: Schema lehnt ab');
+    const ordner = process.env.MBX_DRAFT_ATTACHMENT_DIR;
+    delete process.env.MBX_DRAFT_ATTACHMENT_DIR;
+    e = await draft({ attachments: ['vertrag_v3.pdf'] });
+    check(e.r?.isError === true && /attachments are disabled/.test(e.text), 'ohne Ordner: Anhänge abgeschaltet');
+    e = await draft({ subject: 'Ohne' });
+    check(e.raw !== '' && /^Content-Type: text\/plain/m.test(e.raw) && e.sc?.attachments?.length === 0, 'ohne Anhang: wie bisher text/plain');
+    process.env.MBX_DRAFT_ATTACHMENT_DIR = ordner;
 }
 
 console.log(fehler ? `${fehler} Fehler` : 'alle Prüfungen bestanden');
