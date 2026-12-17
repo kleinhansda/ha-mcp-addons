@@ -25,12 +25,25 @@
 //    Papierkorb, Spam und Entwürfe). Steht im Text schon ein Zitat oder ist quote_original false, bleibt
 //    der Text, wie er ist. Code in antwort.mjs (gemeinsam mit smtp_mcp.mjs).
 //
-// Aufruf: node imap_mcp.mjs <pfad zu @ni-c/imap-mcp/dist>
+//    Ohne in_reply_to/reply_to_uid, aber mit „Re:“/„AW:“ im Betreff: Betreff ebenfalls auf genau ein
+//    „Re: “, und der Hinweis sagt dem Modell, dass Verlauf und Zitat fehlen.
+// 6. Anhänge: save_draft nimmt attachments (Dateinamen im Ordner MBX_DRAFT_ATTACHMENT_DIR, in der App
+//    mbox/outbox/, wie send_mail von smtp-mcp) und legt den Entwurf dann als multipart/mixed ab. Geprüft
+//    wird mit loadAttachments aus smtp-mcp (nur dieser Ordner, keine Links, Typ-Liste, Inhalt kein
+//    Programm, bis 10 Dateien, je 5 MB).
+//
+// Aufruf: node imap_mcp.mjs <pfad zu @ni-c/imap-mcp/dist> <pfad zu @ni-c/smtp-mcp/dist>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { antwortCode } from './antwort.mjs';
 
 const dist = process.argv[2];
+const smtpDist = process.argv[3];
+if (!smtpDist) {
+    console.error('imap_mcp: Pfad zu @ni-c/smtp-mcp/dist fehlt (zweites Argument, für die Anhänge)');
+    process.exit(1);
+}
 
 function patchen(datei, ersetzungen, anhang = '') {
     let text = readFileSync(datei, 'utf8');
@@ -220,6 +233,12 @@ const schreibWerkzeuge = [
         "        else if (subject === undefined || subject.trim() === '') {\n" +
         "            throw new ToolInputError('imap-mcp: subject is required for a new message (only replies take it from the answered message).');\n" +
         "        }\n" +
+        "        else if (MBX_ANTWORT_PRAEFIX.test(subject.trim())) {\n" +
+        "            subject = antwortBetreff(subject);\n" +
+        "            mbxHinweis = ' The subject looks like a reply, but neither in_reply_to nor reply_to_uid was given: the draft is NOT ' +\n" +
+        "                'linked to the conversation and the answered message is NOT quoted. Save it again with in_reply_to ' +\n" +
+        "                '(Message-ID from get_message) and ask the user to delete this draft.';\n" +
+        "        }\n" +
         "        const draft = buildDraft({\n            from: senderHeader(sender),\n",
     ],
     [
@@ -237,7 +256,58 @@ const schreibWerkzeuge = [
         "            note: 'The draft is stored but not sent. This server has no way to send mail; open it in your mail client to send it.' +\n" +
         "                mbxHinweis +\n",
     ],
+    // 6. Anhänge
+    [
+        "                .describe('Replies only: quote the answered message below the body (default true). Set false only when David asks for a reply without the original.'),\n",
+        "                .describe('Replies only: quote the answered message below the body (default true). Set false only when David asks for a reply without the original.'),\n" +
+        "            attachments: z\n" +
+        "                .array(z.string().min(1).max(255).describe('File name inside the outbox folder, without any directory part.'))\n" +
+        "                .max(10)\n" +
+        "                .optional()\n" +
+        "                .describe('Files to attach to the draft, named relative to the outbox folder (in the terminal ' +\n" +
+        "                '/share/mbox/outbox/), as for send_mail. Copy the file there first.'),\n",
+    ],
+    [
+        "async ({ to, cc, bcc, subject, body, reply_to_uid, mailbox, in_reply_to, references, from, quote_original }) => run(async () => {\n",
+        "async ({ to, cc, bcc, subject, body, reply_to_uid, mailbox, in_reply_to, references, from, quote_original, attachments }) => run(async () => {\n",
+    ],
+    [
+        "        const draft = buildDraft({\n            from: senderHeader(sender),\n",
+        "        const mbxAnhaenge = await mbxAnhaengeLaden(attachments);\n" +
+        "        const draft = buildDraft({\n            from: senderHeader(sender),\n            attachments: mbxAnhaenge,\n",
+    ],
+    [
+        "            quoted: z.boolean().describe('Whether the answered message was quoted below the body.'),\n",
+        "            quoted: z.boolean().describe('Whether the answered message was quoted below the body.'),\n" +
+        "            attachments: z.array(z.string()).describe('File names attached to the draft.'),\n",
+    ],
+    [
+        "            subject,\n            quoted,\n",
+        "            subject,\n            quoted,\n            attachments: mbxAnhaenge.map((a) => a.filename),\n",
+    ],
 ];
+
+// Anhänge über smtp-mcp prüfen und lesen (gleiche Regeln wie beim Senden)
+const anhangCode = `
+import { loadAttachments as mbxLoadAttachments } from ${JSON.stringify(pathToFileURL(join(smtpDist, 'attachments.js')).href)};
+import { DEFAULT_ATTACHMENT_TYPES as MBX_ANHANG_TYPEN } from ${JSON.stringify(pathToFileURL(join(smtpDist, 'config.js')).href)};
+async function mbxAnhaengeLaden(namen) {
+    if (namen === undefined || namen.length === 0) {
+        return [];
+    }
+    const ordner = process.env.MBX_DRAFT_ATTACHMENT_DIR;
+    if (!ordner) {
+        throw new ToolInputError('imap-mcp: attachments are disabled (no attachment folder configured).');
+    }
+    try {
+        return await mbxLoadAttachments(namen, { directory: ordner, allowedTypes: MBX_ANHANG_TYPEN,
+            maxBytes: Number(process.env.MBX_DRAFT_MAX_ATTACHMENT_BYTES || 5 * 1024 * 1024) });
+    }
+    catch (e) {
+        throw new ToolInputError(String(e?.message ?? e).replace(/^smtp-mcp/, 'imap-mcp').replace(/SMTP_ATTACHMENT_DIR/g, 'the outbox folder'));
+    }
+}
+`;
 
 const absenderCode = `
 // --- Patch mailbox.org MCP: Message-IDs und Fehlerprotokoll ---
@@ -409,7 +479,44 @@ async function originalFinden(client, { in_reply_to, reply_to_uid, mailbox }) {
 }
 ` + antwortCode;
 
-patchen(join(dist, 'tools', 'write.js'), schreibWerkzeuge, absenderCode);
+patchen(join(dist, 'tools', 'write.js'), schreibWerkzeuge, absenderCode + anhangCode);
+patchen(join(dist, 'draft.js'), [
+    [
+        "    headers.push(['MIME-Version', '1.0']);\n" +
+        "    headers.push(['Content-Type', 'text/plain; charset=utf-8']);\n" +
+        "    headers.push(['Content-Transfer-Encoding', 'base64']);\n",
+        "    headers.push(['MIME-Version', '1.0']);\n" +
+        "    const mbxAnhaenge = input.attachments ?? [];\n" +
+        "    const mbxGrenze = `=_mbx_${randomUUID()}`;\n" +
+        "    if (mbxAnhaenge.length === 0) {\n" +
+        "        headers.push(['Content-Type', 'text/plain; charset=utf-8']);\n" +
+        "        headers.push(['Content-Transfer-Encoding', 'base64']);\n" +
+        "    }\n" +
+        "    else {\n" +
+        "        headers.push(['Content-Type', `multipart/mixed; boundary=\"${mbxGrenze}\"`]);\n" +
+        "    }\n",
+    ],
+    [
+        "    return Buffer.from(`${lines.join('\\r\\n')}\\r\\n\\r\\n${encoded}\\r\\n`, 'utf-8');\n",
+        "    if (mbxAnhaenge.length === 0) {\n" +
+        "        return Buffer.from(`${lines.join('\\r\\n')}\\r\\n\\r\\n${encoded}\\r\\n`, 'utf-8');\n" +
+        "    }\n" +
+        "    // Anhänge (Build-Patch mailbox.org MCP): Text und Dateien als multipart/mixed, alles base64\n" +
+        "    const teile = [`--${mbxGrenze}\\r\\nContent-Type: text/plain; charset=utf-8\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n${encoded}`];\n" +
+        "    for (const a of mbxAnhaenge) {\n" +
+        "        const name = String(a.filename);\n" +
+        "        const ascii = /^[\\x20-\\x7e]+$/.test(name) && !/[\"\\\\]/.test(name);\n" +
+        "        const rfc2231 = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);\n" +
+        "        const typ = `${a.contentType}; name=\"${ascii ? name : encodeHeaderValue(name)}\"`;\n" +
+        "        const art = ascii ? `attachment; filename=\"${name}\"` : `attachment; filename*=UTF-8''${rfc2231}`;\n" +
+        "        assertHeaderSafe('Content-Type', typ);\n" +
+        "        assertHeaderSafe('Content-Disposition', art);\n" +
+        "        const inhalt = Buffer.from(a.content).toString('base64').replace(/(.{76})/g, '$1\\r\\n');\n" +
+        "        teile.push(`--${mbxGrenze}\\r\\nContent-Type: ${typ}\\r\\nContent-Disposition: ${art}\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n${inhalt}`);\n" +
+        "    }\n" +
+        "    return Buffer.from(`${lines.join('\\r\\n')}\\r\\n\\r\\n${teile.join('\\r\\n')}\\r\\n--${mbxGrenze}--\\r\\n`, 'utf-8');\n",
+    ],
+]);
 patchen(join(dist, 'tools', 'catalogue.js'), [
     ["    'save_draft',\n", "    'reply_sender',\n    'save_draft',\n"],
 ]);
@@ -417,4 +524,4 @@ patchen(join(dist, 'schema.js'), [
     ["export const addressListParam = z\n    .array(addressParam)\n    .min(1)\n    .max(50)\n",
         "export const addressListParam = z\n    .array(addressParam)\n    .min(1)\n    .max(200)\n"],
 ]);
-console.log('imap_mcp: save_draft mit in_reply_to/references, Absender, Re:-Betreff und Zitat, reply_sender, bis 200 Empfänger je Feld');
+console.log('imap_mcp: save_draft mit in_reply_to/references, Absender, Re:-Betreff und Zitat, Anhängen, reply_sender, bis 200 Empfänger je Feld');

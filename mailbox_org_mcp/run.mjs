@@ -89,6 +89,8 @@ if (o.mail_enabled) {
     IMAP_READ_ONLY: o.mail_write ? "false" : "true",
   };
   if (workDir) env.IMAP_DOWNLOAD_DIR = `${mboxDir}/inbox`;
+  // Anhänge für save_draft (Build-Patch imap_mcp.mjs) kommen wie beim Senden nur aus mbox/outbox/
+  if (workDir) env.MBX_DRAFT_ATTACHMENT_DIR = `${mboxDir}/outbox`;
   // "essential" enthält kein save_draft; mit Schreibrecht kommt es dazu (Entwurf bleibt im
   // Postfach, nichts wird versendet), mit Arbeitsordner get_attachments.
   if (essential)

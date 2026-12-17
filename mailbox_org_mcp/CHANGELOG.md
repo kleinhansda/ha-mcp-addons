@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.5 (2026-12-17)
+
+- **Entwürfe mit Anhang:** `save_draft` nimmt `attachments` (Dateinamen in `mbox/outbox/`, wie
+  `send_mail`) und legt den Entwurf als `multipart/mixed` ab. Die Dateien prüft dieselbe Funktion wie beim
+  Senden (smtp-mcp `loadAttachments`): nur dieser Ordner, keine Links, Typ-Liste, Inhalt kein Programm,
+  höchstens 10 Dateien zu je 5 MB.
+- **Antwort-Betreff ohne Verweis:** Beginnt der Betreff mit „Re:“/„AW:“, fehlen aber `in_reply_to` und
+  `reply_to_uid`, kürzt `save_draft` ihn auf ein „Re: “ und meldet, dass Verlauf und Zitat fehlen, damit
+  das Modell den Entwurf richtig neu anlegt.
+
 ## 0.12.4 (2026-12-14)
 
 - **Antworten mit „Re: “ und Zitat, vom Server statt vom Modell:** Antwort-Entwürfe (`save_draft` mit
