@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""pdf-pruefen – erzeugte oder geänderte PDFs prüfen, mit Code statt nach Augenmaß.
+
+  pdf-pruefen datei.pdf                         # Text auf Text, Linie durch Text, Text auf Bild, Rand
+  pdf-pruefen neu.pdf --vorher alt.pdf          # dazu: was hat sich geändert (Text, Bilder), mit Ausschnitten
+  pdf-pruefen datei.pdf --ausschnitt 2:20,180,170,60   # Seite 2, x,y,Breite,Höhe in mm (von oben links)
+
+Ein Modell erkennt in einer Seitenvorschau mit 80 dpi nicht zuverlässig, ob zwei kleine Texte
+übereinanderliegen. Dieses Skript misst es aus den Koordinaten im PDF (pdfplumber) und rendert zu
+jedem Fund und jeder Änderung einen Ausschnitt mit 200 dpi (pdftoppm), Fundstellen rot umrandet,
+bei --vorher alt und neu nebeneinander. Diese Ausschnitte ansehen, nicht die ganze Seite.
+
+Ausgabe: FEHLER, WARNUNG und ÄNDERUNG je Zeile (Seite, Lage in mm von oben links), danach die
+Pfade der Ausschnitte. Exit 1 bei FEHLER, sonst 0. Ändert die PDFs nicht.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+try:
+    import pdfplumber
+    from PIL import Image, ImageDraw
+except ImportError:  # System-Python ohne pdfplumber: die venv von formular hat es
+    if os.path.exists("/opt/formular/bin/python3") and sys.executable != "/opt/formular/bin/python3":
+        os.execv("/opt/formular/bin/python3", ["/opt/formular/bin/python3", *sys.argv])
+    print("pdf-pruefen: pdfplumber oder Pillow fehlt", file=sys.stderr)
+    sys.exit(2)
+
+MM = 72 / 25.4          # Punkte je mm
+DPI = 200
+RAND_MM = 5             # näher am Seitenrand: Warnung (Druckränder)
+RAHMEN_MM = 12          # Ausschnitt: so viel Umgebung um eine Fundstelle
+
+
+def mm(v: float) -> float:
+    return v / MM
+
+
+def lage(b) -> str:
+    x0, top, x1, bottom = b
+    return f"x {mm(x0):.0f}–{mm(x1):.0f} mm, y {mm(top):.0f}–{mm(bottom):.0f} mm"
+
+
+def schnitt(a, b) -> float:
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    return w * h if w > 0 and h > 0 else 0.0
+
+
+def flaeche(b) -> float:
+    return max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+
+
+def box(o) -> tuple:
+    return (float(o["x0"]), float(o["top"]), float(o["x1"]), float(o["bottom"]))
+
+
+def woerter(seite):
+    ws = seite.extract_words(keep_blank_chars=False, use_text_flow=False, extra_attrs=["size", "fontname"])
+    # Fett per Doppeldruck (gleicher Text, fast gleiche Lage) zählt als ein Wort
+    erg = []
+    for w in ws:
+        b = box(w)
+        if any(e["text"] == w["text"] and max(abs(p - q) for p, q in zip(box(e), b)) < 0.6 for e in erg[-6:]):
+            continue
+        erg.append(w)
+    return erg
+
+
+def linien(seite):
+    """Waagerechte Linien: line-Objekte, dünne Rechtecke und Unterkanten von Rechtecken."""
+    erg = []
+    for l in seite.lines:
+        if abs(l["top"] - l["bottom"]) <= 1.5 and l["x1"] - l["x0"] > 8:
+            erg.append((float(l["x0"]), float(l["top"]), float(l["x1"]), float(l["bottom"])))
+    for r in seite.rects:
+        if r["height"] <= 1.5 and r["width"] > 8:
+            erg.append(box(r))
+    return erg
+
+
+def bilder(seite):
+    return [(float(i["x0"]), float(i["top"]), float(i["x1"]), float(i["bottom"])) for i in seite.images]
+
+
+def pruefen_seite(nr, seite):
+    funde = []  # (stufe, text, [boxen])
+    ws = woerter(seite)
+    # 1. Text auf Text
+    ws_sort = sorted(ws, key=lambda w: w["top"])
+    for i, a in enumerate(ws_sort):
+        ba = box(a)
+        for b in ws_sort[i + 1:]:
+            bb = box(b)
+            if bb[1] > ba[3]:
+                break
+            s = schnitt(ba, bb)
+            if s and s >= 0.15 * min(flaeche(ba), flaeche(bb)):
+                funde.append(("FEHLER", f"Seite {nr}: Text auf Text: „{a['text']}“ und „{b['text']}“ ({lage(ba)})", [ba, bb]))
+    # 2. Linie durch Text (Linie im mittleren Teil der Zeilenhöhe)
+    for l in linien(seite):
+        for w in ws:
+            b = box(w)
+            h = b[3] - b[1]
+            y = (l[1] + l[3]) / 2
+            ueber = min(l[2], b[2]) - max(l[0], b[0])
+            if b[1] + 0.25 * h < y < b[3] - 0.25 * h and ueber > 0.3 * (b[2] - b[0]):
+                funde.append(("FEHLER", f"Seite {nr}: Linie durch Text „{w['text']}“ ({lage(b)})", [b, l]))
+    # 3. Text auf Bild (z. B. Datum über einer eingesetzten Unterschrift)
+    for bi in bilder(seite):
+        for w in ws:
+            b = box(w)
+            if schnitt(b, bi) >= 0.3 * flaeche(b):
+                funde.append(("WARNUNG", f"Seite {nr}: Text „{w['text']}“ liegt auf einem Bild ({lage(bi)}) – gewollt?", [b, bi]))
+    # 4. Rand
+    rand = RAND_MM * MM
+    for w in ws:
+        b = box(w)
+        if b[0] < 0 or b[1] < 0 or b[2] > seite.width or b[3] > seite.height:
+            funde.append(("FEHLER", f"Seite {nr}: Text „{w['text']}“ ragt über die Seite hinaus ({lage(b)})", [b]))
+        elif b[0] < rand or b[1] < rand or b[2] > seite.width - rand or b[3] > seite.height - rand:
+            funde.append(("WARNUNG", f"Seite {nr}: Text „{w['text']}“ näher als {RAND_MM} mm am Seitenrand ({lage(b)})", [b]))
+    return funde
+
+
+def zusammenfassen(funde):
+    """Gleiche Meldung für viele Wörter derselben Zeile: nur die ersten drei je Art und Seite zeigen."""
+    gesehen, erg, weg = {}, [], 0
+    for f in funde:
+        schluessel = (f[0], f[1].split(":")[0], f[1].split(":")[1].split("„")[0])
+        gesehen[schluessel] = gesehen.get(schluessel, 0) + 1
+        if gesehen[schluessel] <= 3:
+            erg.append(f)
+        else:
+            weg += 1
+    return erg, weg
+
+
+def aenderungen(alt, neu):
+    """Wörter und Bilder je Seite vergleichen (Lage auf 1 pt gerundet)."""
+    erg = []
+    for nr in range(1, max(len(alt.pages), len(neu.pages)) + 1):
+        if nr > len(alt.pages):
+            erg.append((nr, "Seite neu hinzugekommen", []))
+            continue
+        if nr > len(neu.pages):
+            erg.append((nr, "Seite entfernt", []))
+            continue
+        sa, sn = alt.pages[nr - 1], neu.pages[nr - 1]
+        key = lambda w: (w["text"], round(w["x0"]), round(w["top"]))
+        wa = {key(w): w for w in woerter(sa)}
+        wn = {key(w): w for w in woerter(sn)}
+        neu_w = [wn[k] for k in wn if k not in wa]
+        weg_w = [wa[k] for k in wa if k not in wn]
+        for gruppe, art in ((neu_w, "Text neu"), (weg_w, "Text weg")):
+            for zeile in zeilen(gruppe):
+                b = vereinigung([box(w) for w in zeile])
+                erg.append((nr, f"{art}: „{' '.join(w['text'] for w in zeile)}“ ({lage(b)})", [b]))
+        ba, bn = bilder(sa), bilder(sn)
+        rund = lambda b: tuple(round(v) for v in b)
+        for b in bn:
+            if rund(b) not in {rund(x) for x in ba}:
+                erg.append((nr, f"Bild neu oder verschoben: {lage(b)}", [b]))
+        for b in ba:
+            if rund(b) not in {rund(x) for x in bn}:
+                erg.append((nr, f"Bild weg oder verschoben (vorher {lage(b)})", [b]))
+    return erg
+
+
+def zeilen(ws):
+    erg = []
+    for w in sorted(ws, key=lambda w: (round(w["top"]), w["x0"])):
+        if erg and abs(erg[-1][-1]["top"] - w["top"]) < 2 and w["x0"] - erg[-1][-1]["x1"] < 15:
+            erg[-1].append(w)
+        else:
+            erg.append([w])
+    return erg
+
+
+def vereinigung(boxen):
+    return (min(b[0] for b in boxen), min(b[1] for b in boxen), max(b[2] for b in boxen), max(b[3] for b in boxen))
+
+
+def rendern(pdf: Path, nr: int, b, ziel: Path, markieren=(), breite_seite=None, hoehe_seite=None) -> Path:
+    """Ausschnitt b (Punkte) mit Rahmen bei DPI rendern, markierte Boxen rot umranden."""
+    r = RAHMEN_MM * MM
+    x0, y0 = max(0, b[0] - r), max(0, b[1] - r)
+    x1 = min(breite_seite or 1e9, b[2] + r)
+    y1 = min(hoehe_seite or 1e9, b[3] + r)
+    f = DPI / 72
+    px = lambda v: int(round(v * f))
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run(["pdftoppm", "-png", "-r", str(DPI), "-f", str(nr), "-l", str(nr), "-singlefile",
+                        "-x", str(px(x0)), "-y", str(px(y0)), "-W", str(px(x1 - x0)), "-H", str(px(y1 - y0)),
+                        str(pdf), f"{t}/a"], check=True, capture_output=True)
+        bild = Image.open(f"{t}/a.png").convert("RGB")
+    d = ImageDraw.Draw(bild)
+    for m in markieren:
+        d.rectangle([px(m[0] - x0) - 2, px(m[1] - y0) - 2, px(m[2] - x0) + 2, px(m[3] - y0) + 2], outline=(220, 0, 0), width=3)
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    bild.save(ziel)
+    return ziel
+
+
+def nebeneinander(links: Path, rechts: Path, ziel: Path) -> Path:
+    a, b = Image.open(links), Image.open(rechts)
+    h = max(a.height, b.height) + 40
+    bild = Image.new("RGB", (a.width + b.width + 30, h), "white")
+    d = ImageDraw.Draw(bild)
+    d.text((10, 8), "VORHER", fill=(0, 0, 0))
+    d.text((a.width + 40, 8), "NACHHER", fill=(0, 0, 0))
+    bild.paste(a, (0, 40))
+    bild.paste(b, (a.width + 30, 40))
+    d.line([(a.width + 15, 0), (a.width + 15, h)], fill=(150, 150, 150), width=2)
+    bild.save(ziel)
+    links.unlink()
+    rechts.unlink()
+    return ziel
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="PDF prüfen: Überlappungen, Linien durch Text, Änderungen gegenüber einer Vorversion.")
+    ap.add_argument("pdf", type=Path)
+    ap.add_argument("--vorher", type=Path, help="Fassung vor der Änderung: Unterschiede auflisten und nebeneinander zeigen")
+    ap.add_argument("--ausschnitt", action="append", default=[],
+                    help="SEITE:x,y,Breite,Höhe in mm von oben links (mehrfach möglich)")
+    ap.add_argument("-o", "--ordner", type=Path, help="Ordner für die Ausschnitte (Standard /tmp/pdf-pruefen/<name>/)")
+    args = ap.parse_args()
+
+    if not args.pdf.is_file():
+        print(f"pdf-pruefen: {args.pdf} nicht gefunden", file=sys.stderr)
+        return 2
+    ordner = args.ordner or Path(tempfile.gettempdir()) / "pdf-pruefen" / args.pdf.stem
+    ordner.mkdir(parents=True, exist_ok=True)
+    for alt in ordner.glob("*.png"):
+        alt.unlink()
+    pngs, fehler = [], 0
+
+    with pdfplumber.open(args.pdf) as neu:
+        funde = []
+        for nr, seite in enumerate(neu.pages, 1):
+            funde += [(nr, *f) for f in pruefen_seite(nr, seite)]
+        gezeigt, weg = zusammenfassen([f[1:] for f in funde])
+        for i, (stufe, text, boxen) in enumerate(gezeigt, 1):
+            nr = int(text.split()[1].rstrip(":"))
+            fehler += stufe == "FEHLER"
+            print(f"{stufe}: {text}")
+            if i <= 12:
+                s = neu.pages[nr - 1]
+                pngs.append(rendern(args.pdf, nr, vereinigung(boxen), ordner / f"fund_{i:02d}_s{nr}.png", boxen, s.width, s.height))
+        if weg:
+            print(f"… {weg} gleichartige Meldungen nicht einzeln gezeigt")
+
+        if args.vorher:
+            with pdfplumber.open(args.vorher) as alt:
+                ae = aenderungen(alt, neu)
+                if not ae:
+                    print("ÄNDERUNG: keine – Text und Bilder sind gleich wie vorher")
+                for i, (nr, text, boxen) in enumerate(ae, 1):
+                    print(f"ÄNDERUNG: Seite {nr}: {text}")
+                    if boxen and i <= 12 and nr <= len(alt.pages) and nr <= len(neu.pages):
+                        s = neu.pages[nr - 1]
+                        a = rendern(args.vorher, nr, boxen[0], ordner / f"_a{i}.png", boxen, s.width, s.height)
+                        n = rendern(args.pdf, nr, boxen[0], ordner / f"_n{i}.png", boxen, s.width, s.height)
+                        pngs.append(nebeneinander(a, n, ordner / f"aenderung_{i:02d}_s{nr}.png"))
+
+        for i, a in enumerate(args.ausschnitt, 1):
+            try:
+                nr_s, werte = a.split(":", 1)
+                x, y, b, h = (float(v) * MM for v in werte.split(","))
+                nr = int(nr_s)
+                s = neu.pages[nr - 1]
+            except (ValueError, IndexError):
+                print(f"pdf-pruefen: --ausschnitt {a!r} nicht lesbar (SEITE:x,y,Breite,Höhe in mm)", file=sys.stderr)
+                return 2
+            pngs.append(rendern(args.pdf, nr, (x, y, x + b, y + h), ordner / f"ausschnitt_{i:02d}_s{nr}.png", (), s.width, s.height))
+
+    if not funde:
+        print("OK: kein Text auf Text, keine Linie durch Text, nichts auf Bildern oder am Rand")
+    if pngs:
+        print("Ausschnitte (200 dpi, Fundstellen rot) – diese ansehen:")
+        for p in pngs:
+            print(f"  {p}")
+    return 1 if fehler else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

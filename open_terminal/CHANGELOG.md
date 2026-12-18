@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.19.3.2 (2026-12-17)
+
+- **Neu: `pdf-pruefen`** prüft PDFs aus den Koordinaten statt nach Augenmaß: Text auf Text, Linie
+  durch Text, Text auf Bild, Seitenrand; mit `--vorher` die Änderungen gegenüber der alten Fassung.
+  Zu jedem Fund ein Ausschnitt mit 200 dpi (rot markiert, bei `--vorher` alt und neu nebeneinander).
+  Anlass: ein Modell setzte ein Datum auf das Etikett „Ort, Datum“ und hielt die Seitenvorschau
+  (80 dpi) für in Ordnung. pdfplumber kommt dafür in die venv von `formular`; Selbsttest beim Bau.
+
 ## 0.19.3.1 (2026-12-16)
 
 - **`dokument`: neue Art `vertrag`** für Vereinbarungen und Verträge. Vertragsparteien aus `parteien`

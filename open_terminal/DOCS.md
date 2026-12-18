@@ -318,6 +318,24 @@ cv-pruefen data_<slug>.yml dkleinhans_cv_<slug>.pdf \
 
 Exit 1 bei Fehlern, sonst 0.
 
+## PDFs prüfen (`pdf-pruefen`)
+
+`pdf-pruefen` prüft ein erzeugtes oder geändertes PDF aus den Koordinaten im PDF statt nach Augenmaß:
+Text auf Text, eine Linie durch Text, Text auf einem Bild (z. B. Datum über einer eingesetzten
+Unterschrift) und Text am oder über dem Seitenrand. Mit `--vorher` listet es, was sich gegenüber der
+alten Fassung geändert hat (Text neu/weg, Bild neu/verschoben). Zu jedem Fund und jeder Änderung
+rendert es einen Ausschnitt mit 200 dpi, Fundstellen rot umrandet, bei `--vorher` alt und neu
+nebeneinander.
+
+```bash
+pdf-pruefen vertrag.pdf                                  # Befunde, Exit 1 bei FEHLER
+pdf-pruefen vertrag_v3.pdf --vorher vertrag_v2.pdf       # dazu die Änderungen mit Vorher/Nachher
+pdf-pruefen vertrag.pdf --ausschnitt 2:20,180,170,60     # Seite 2, x,y,Breite,Höhe in mm
+```
+
+Die Ausschnitte liegen unter `/tmp/pdf-pruefen/<name>/` (oder `-o <ordner>`). Das PDF bleibt
+unverändert. Der Skill `sorgfaeltig-arbeiten` schreibt den Aufruf nach jeder PDF-Änderung vor.
+
 ## Formulare ausfüllen (`formular`)
 
 `formular` liest Word- und PDF-Formulare aus und schreibt eine ausgefüllte Kopie; die Vorlage
