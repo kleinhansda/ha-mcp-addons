@@ -10,16 +10,14 @@ Passt die Stelle nach einem Update nicht mehr, bricht der Bau ab.
 import sys
 
 DATEI = sys.argv[1] if len(sys.argv) > 1 else "/app/backend/open_webui/models/users.py"
+# Anker nur auf Kommentar und Schwellen-Zeile: Die Abfrage darüber ändert sich zwischen Versionen
+# (0.14.3: zusätzlich User.archived_at.is_(None) und über mehrere Zeilen umbrochen).
 ANKER = (
-    "            last_active_at = await session.scalar(select(User.last_active_at).where(User.id == user_id))\n"
-    "            if last_active_at:\n"
     "                # Consider user active if last_active_at within the last 3 minutes\n"
     "                three_minutes_ago = int(time.time()) - 180\n"
 )
 MARKE = "# [ha-addons] Abwesend-Schwelle"
 EINSATZ = (
-    "            last_active_at = await session.scalar(select(User.last_active_at).where(User.id == user_id))\n"
-    "            if last_active_at:\n"
     f"                {MARKE}: ABWESEND_NACH_SEKUNDEN statt fest 3 Minuten\n"
     "                import os as _os\n"
     "                try:\n"
