@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Schutz um die ArtCraft-Kommandozeilen (vectorcraft-cli, photocraft-cli, pdfcraft-cli, lightcraft-cli).
+"""Schutz um die ArtCraft-Kommandozeilen (vectorcraft-cli, photocraft-cli, pdfcraft-cli, lightcraft-cli, wordcraft-cli).
 
 terminal-craft legt in /usr/local/bin statt eines Links einen kleinen Wrapper an, der dieses Skript mit
 dem echten Programm aufruft. Die Programme selbst überschreiben vorhandene Dateien ohne Rückfrage, auch
@@ -27,10 +27,10 @@ import time
 from pathlib import Path
 
 RASTER = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
-AUSGABE_FLAGS = {"--out", "-o", "--output", "--export"}
-EINGABE_FLAGS = {"--in", "--import"}
+AUSGABE_FLAGS = {"--out", "-o", "--output", "--export", "--save"}
+EINGABE_FLAGS = {"--in", "--import", "--file"}
 # Schlüssel in key=value (lightcraft, pdfcraft) und in JSON-Parametern, die eine Zieldatei nennen
-AUSGABE_SCHLUESSEL = {"path", "out", "output", "outPath", "output_path", "out_path", "diffPath", "dest", "destination"}
+AUSGABE_SCHLUESSEL = {"path", "out", "output", "outPath", "output_path", "out_path", "diffPath", "dest", "destination", "save"}
 FREIGABE_SCHRIFTEN = "--fehlende-schriften-ok"
 
 
@@ -43,6 +43,8 @@ def json_pfade(wert, pfade: list) -> None:
         for k, v in wert.items():
             if k in AUSGABE_SCHLUESSEL and isinstance(v, str) and v.strip():
                 pfade.append(v)
+            elif k in AUSGABE_SCHLUESSEL and isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+                pfade.extend(x for x in v if x.strip())  # wordcraft-cli --script: "save": ["a.docx", "a.pdf"]
             else:
                 json_pfade(v, pfade)
     elif isinstance(wert, list):
@@ -193,6 +195,9 @@ def main() -> None:
             ausgaben.append(pos[0])
     if name.startswith("lightcraft") and sub == "render" and pos:
         eingaben.append(pos[0])
+    if name.startswith("wordcraft") and sub == "render" and len(pos) >= 2:
+        eingaben.append(pos[0])
+        ausgaben.append(pos[1])
 
     if name.startswith("vectorcraft"):
         quelle = (eingaben or [None])[0]

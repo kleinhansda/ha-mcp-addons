@@ -4,7 +4,7 @@
 Quellen und wo ihre Version steht:
   storytold/vectorcraft, photocraft, pdfcraft,  artcraft_mcp/Dockerfile (ARG …_VERSION); die ersten drei
                                                auch open_terminal/Dockerfile (Option craft_apps)
-    cadcraft, wordcraft, deckcraft, gridcraft,
+    cadcraft, wordcraft, deckcraft, gridcraft,   (wordcraft ebenfalls in open_terminal/Dockerfile)
     figcraft, craft-anything
   storytold/lightcraft                         open_terminal/Dockerfile (Option craft_apps)
   github/github-mcp-server                     github_mcp/Dockerfile (ARG GITHUB_MCP_VERSION)
@@ -118,7 +118,7 @@ class Repo:
 
 
 TERMINAL_DOCKERFILE = "open_terminal/Dockerfile"
-TERMINAL_CRAFT = {"VECTORCRAFT_VERSION", "PHOTOCRAFT_VERSION", "PDFCRAFT_VERSION"}
+TERMINAL_CRAFT = {"VECTORCRAFT_VERSION", "PHOTOCRAFT_VERSION", "PDFCRAFT_VERSION", "WORDCRAFT_VERSION"}
 # Kommandozeilen nur für Open Terminal (craft_apps), nicht in ArtCraft MCP
 TERMINAL_ONLY = [
     ("storytold/lightcraft", "LIGHTCRAFT_VERSION", "lightcraft", "LightCraft"),
@@ -140,7 +140,7 @@ def check_storytold(r: Repo) -> None:
             continue
         docker = set_arg(docker, arg, new)
         r.note("artcraft_mcp", f"{label} {old} → {new}")
-        # Open Terminal lädt vectorcraft-, photocraft- und pdfcraft-cli in derselben Version (craft_apps)
+        # Open Terminal lädt vectorcraft-, photocraft-, pdfcraft- und wordcraft-cli in derselben Version (craft_apps)
         if arg in TERMINAL_CRAFT:
             terminal = r.read(TERMINAL_DOCKERFILE)
             if read_arg(terminal, arg) != new:

@@ -11,7 +11,7 @@ fehler=0
 check() { if eval "$1"; then echo "ok   $2"; else echo "FEHL $2"; fehler=$((fehler + 1)); fi; }
 export CRAFT_SICHERUNG="$tmp/sicherung" FAKE_INFO="$tmp/info.json" CRAFT_OHNE_SICHERUNG=/tmp/craft_schutz_
 mkdir -p "$tmp/prog" "$tmp/arbeit"
-for p in vectorcraft-cli lightcraft-cli photocraft-cli pdfcraft-cli; do
+for p in vectorcraft-cli lightcraft-cli photocraft-cli pdfcraft-cli wordcraft-cli; do
   printf '#!/bin/sh\nif [ "$1" = info ]; then cat "$FAKE_INFO"; exit 0; fi\necho "ARGS: $*"\n' > "$tmp/prog/$p"
   chmod 755 "$tmp/prog/$p"
 done
@@ -62,6 +62,23 @@ check '[ -n "$(find "$tmp/sicherung" -name bild.psd)" ]' "photocraft --in-place:
 rm -rf "$tmp/sicherung"; echo seite > "$A/s1.png"
 "$schutz" "$tmp/prog/pdfcraft-cli" render "$A/x.pdf" --page 1 --out "$A/s1.png" > /dev/null 2>&1
 check '[ -n "$(find "$tmp/sicherung" -name s1.png)" ]' "pdfcraft --out gesichert"
+
+wcr() { "$schutz" "$tmp/prog/wordcraft-cli" "$@"; }
+rm -rf "$tmp/sicherung"; echo brief > "$A/brief.docx"; echo pdf > "$A/brief.pdf"
+rc=0; out=$(wcr convert "$A/brief.docx" "$A/brief.docx" 2>&1) || rc=$?
+check '[ "$rc" = 2 ] && [[ "$out" != *ARGS* ]]' "wordcraft convert in die Eingabe: abgelehnt"
+wcr convert "$A/brief.docx" "$A/brief.pdf" > /dev/null 2>&1
+check '[ -n "$(find "$tmp/sicherung" -name brief.pdf)" ]' "wordcraft convert: Ziel gesichert"
+rm -rf "$tmp/sicherung"
+wcr run --file "$A/brief.docx" --cmd 'select.text={"text":"Hallo"}' --cmd format.bold --save "$A/brief.docx" > /dev/null 2>&1
+check '[ -n "$(find "$tmp/sicherung" -name brief.docx)" ]' "wordcraft run --save in die Eingabe: vorher gesichert"
+rm -rf "$tmp/sicherung"; echo seite > "$A/brief.png"
+wcr render "$A/brief.docx" "$A/brief.png" > /dev/null 2>&1
+check '[ -n "$(find "$tmp/sicherung" -name brief.png)" ]' "wordcraft render: Ziel gesichert"
+rm -rf "$tmp/sicherung"
+printf '{"commands":[{"command":"format.bold"}],"save":["%s","%s"]}' "$A/brief.docx" "$A/brief.pdf" > "$A/job.json"
+wcr run --script "$A/job.json" > /dev/null 2>&1
+check '[ -n "$(find "$tmp/sicherung" -name brief.docx)" ] && [ -n "$(find "$tmp/sicherung" -name brief.pdf)" ]' "wordcraft --script: alle save-Ziele gesichert"
 
 mkdir -p "$tmp/sicherung/20000101-000000"; touch -d '30 days ago' "$tmp/sicherung/20000101-000000"
 vc info "$A/etikett.vectorcraft" > /dev/null 2>&1

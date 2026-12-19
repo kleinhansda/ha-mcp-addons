@@ -156,7 +156,7 @@ das Terminal nicht ändern darf.
 | `api_key` | Leer = beim ersten Start erzeugt und in `/data/api_key` gespeichert. Eigener Wert möglich; dann in Open WebUI denselben eintragen |
 | `work_dir` | Arbeitsordner unter `/share`, im Terminal als `~/work`. Leer = kein Link |
 | `writable_dirs` | Ordner relativ zu `/share`, in die das Terminal zusätzlich schreiben darf, siehe [Pfade und Schreibrechte](#pfade-und-schreibrechte) |
-| `craft_apps` | ArtCraft-Kommandozeilen `vectorcraft-cli`, `photocraft-cli`, `pdfcraft-cli`, `lightcraft-cli`, siehe [Grafik, Fotos und PDF ohne Fenster](#grafik-fotos-und-pdf-ohne-fenster-craft_apps) |
+| `craft_apps` | ArtCraft-Kommandozeilen `vectorcraft-cli`, `photocraft-cli`, `pdfcraft-cli`, `lightcraft-cli`, `wordcraft-cli`, siehe [Grafik, Fotos und PDF ohne Fenster](#grafik-fotos-und-pdf-ohne-fenster-craft_apps) |
 | `multi_user`, `admin_users`, `family_dir` | Mehrbenutzer, siehe [Mehrbenutzer](#mehrbenutzer-familie) |
 | `coding_agents` | Coding-Agenten, die Open WebUI im Terminal starten darf (z. B. `claude-code`, `codex`; jeder braucht ein Konto beim Anbieter). Leer = keine; Open Terminal fragt dann auch keine Modelle ab |
 | `webdav` | WebDAV-Ziel für rclone, siehe [WebDAV](#webdav-nur-administratoren) |
@@ -414,8 +414,8 @@ bleibt dann mit Zeitstempel daneben liegen. Schriften im Etikett müssen unter `
 
 ## Grafik, Fotos und PDF ohne Fenster (`craft_apps`)
 
-Mit der Option `craft_apps` lädt die App die Kommandozeilen von VectorCraft, PhotoCraft, PdfCraft
-und LightCraft ins Terminal. Sie laufen ohne Fenster, lesen und schreiben dieselben Dateien wie das Terminal (mit
+Mit der Option `craft_apps` lädt die App die Kommandozeilen von VectorCraft, PhotoCraft, PdfCraft,
+LightCraft und WordCraft ins Terminal. Sie laufen ohne Fenster, lesen und schreiben dieselben Dateien wie das Terminal (mit
 dessen Schreibrechten) und nehmen Schriften aus `/share/fonts` und `~/work/fonts`. Ein Modell
 arbeitet damit direkt im Terminal, ohne den Umweg über die App ArtCraft MCP.
 
@@ -424,6 +424,7 @@ arbeitet damit direkt im Terminal, ohne den Umweg über die App ArtCraft MCP.
 | `vectorcraft-cli` | Vektorgrafik: `.vectorcraft`, `.svg`, `.pdf`, `.ai`, `.eps`, `.dxf` u. a. |
 | `photocraft-cli` | Bildbearbeitung mit Ebenen: `.pcraft`, `.psd`, `.png`, `.jpg`, `.tif`, `.webp` |
 | `pdfcraft-cli` | PDF: Infos, Text, Seiten rendern, zusammenfügen, teilen, bearbeiten |
+| `wordcraft-cli` | Textverarbeitung: `.docx`, `.doc`, `.odt`, `.rtf` lesen, bearbeiten, umwandeln (nach PDF, PNG, HTML, Markdown, TXT u. a.) |
 | `lightcraft-cli` | Fotos und RAW entwickeln (`.jpg`, `.dng`, `.cr3`, `.arw`, `.nef` u. a.): Belichtung, Begradigen, Perspektive, Flecken entfernen, HDR und Panorama, Export |
 
 ```bash
@@ -438,7 +439,17 @@ lightcraft-cli commands > lc_befehle.txt            # alle Befehle mit Parameter
 lightcraft-cli run --import foto.jpg develop.auto crop.autoStraighten \
   app.export path=/tmp/foto_lc.jpg longEdge=2048     # eine JSON-Zeile je Befehl
 lightcraft-cli render foto.dng -o foto.jpg --set light.exposure=0.5 --size 3000
+wordcraft-cli convert brief.docx /tmp/brief.pdf --strict     # Exit 1, keine Datei, wenn Zeichen/Bilder fehlen
+wordcraft-cli render brief.docx /tmp/seite1.png              # eine Seite als PNG
+wordcraft-cli inspect brief.docx                             # Aufbau als JSON
+wordcraft-cli run --file brief.docx --cmd 'select.text={"text":"Hallo"}' --cmd format.bold \
+  --save /tmp/brief_neu.docx
 ```
+
+`wordcraft-cli` setzt das Dokument mit eigener Satz-Engine. Für die Frage, wie ein `.docx` in Word
+aussieht, ist es eine zweite Meinung neben LibreOffice (`soffice --headless --convert-to pdf`), keine
+Garantie. Die Dateivorschau in Open WebUI zeichnet `.docx` selbst und kann gedrehte Textfelder oder
+Rahmen anders darstellen als Word.
 
 `lightcraft-cli run --import` arbeitet ohne Bibliothek: Das Original bleibt unverändert, Ergebnis ist
 nur, was `app.export` schreibt. Gerechnet wird auf dem Prozessor (Meldung `rendering on the CPU` im
@@ -448,8 +459,8 @@ Protokoll ist normal).
 `craft-schutz` starten. Die Programme überschreiben vorhandene Dateien sonst ohne Rückfrage, auch die
 Eingabedatei. Deshalb:
 
-- Jede vorhandene Datei, in die ein Aufruf schreibt (`--out`, `-o`, `--export`, `path=…`, Pfade in
-  `--params` und Schritte-Dateien, Ziel von `convert`), wird vorher nach `~/.craft-sicherungen/<Zeit>/`
+- Jede vorhandene Datei, in die ein Aufruf schreibt (`--out`, `-o`, `--export`, `--save`, `path=…`, Pfade in
+  `--params`, Schritte- und Skript-Dateien, Ziel von `convert` und von `wordcraft-cli render`), wird vorher nach `~/.craft-sicherungen/<Zeit>/`
   kopiert, außer unter `/tmp`. Sicherungen älter als 14 Tage fallen weg.
 - `convert` in die Eingabedatei selbst wird abgelehnt.
 - `vectorcraft-cli`: Text in Pfade (`--outline-text`, `type.createOutlines`) nur, wenn `info` keine

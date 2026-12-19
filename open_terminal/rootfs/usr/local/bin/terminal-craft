@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# ArtCraft-Kommandozeilen im Terminal (Option craft_apps): vectorcraft-cli, photocraft-cli, pdfcraft-cli.
+# ArtCraft-Kommandozeilen im Terminal (Option craft_apps): vectorcraft-cli, photocraft-cli, pdfcraft-cli,
+# lightcraft-cli, wordcraft-cli.
 # Lädt jede gewählte App in der Version aus dem Image (/etc/open-terminal/craft-versionen) aus den
 # Releases von storytold, prüft das Archiv gegen SHA256SUMS.txt des Releases und legt nur die
 # Kommandozeile nach $CRAFT_DIR/<app>-<version>/ (bleibt bei Neustarts erhalten, nicht im Backup).

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.19.3.3 (2026-12-19)
+
+- **Neu in `craft_apps`: `wordcraft`** lädt `wordcraft-cli` (WordCraft, Version wie bei ArtCraft MCP):
+  `.docx`/`.odt` lesen, bearbeiten und nach PDF oder PNG umwandeln, `--strict` verweigert eine
+  unvollständige Ausgabe. `craft-schutz` sichert dabei auch `--save`, die `save`-Liste in `--script`
+  und das Ziel von `render`.
+
 ## 0.19.3.2 (2026-12-17)
 
 - **Neu: `pdf-pruefen`** prüft PDFs aus den Koordinaten statt nach Augenmaß: Text auf Text, Linie
