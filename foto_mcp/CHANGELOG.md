@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.4.8 (2026-12-20)
+
+- mcp-auth-proxy 2.11.1 → 2.11.3
+
 ## 1.4.7 (2026-12-03)
 
 - Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients

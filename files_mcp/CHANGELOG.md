@@ -3,6 +3,10 @@
 Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.2.6 (2026-12-20)
+
+- mcp-auth-proxy 2.11.1 → 2.11.3
+
 ## 1.2.5 (2026-12-08)
 
 - **Neu: Option „Bestätigung vor Werkzeugen“ (`rueckfrage_werkzeuge`), Standard `file_trash`.** Vor dem

@@ -4,7 +4,7 @@
 # erhalten und ist im Backup).
 # OPEN_TERMINAL_VERSION und version in config.yaml pflegt .github/workflows/update.yml
 # (neue Releases nach bestandenem Test). Eigene Änderungen: version mit Endung -N.
-ARG OPEN_TERMINAL_VERSION=0.19.3
+ARG OPEN_TERMINAL_VERSION=0.19.4
 FROM ghcr.io/open-webui/open-terminal:${OPEN_TERMINAL_VERSION}
 
 ARG BUILD_ARCH
@@ -145,7 +145,7 @@ RUN site=$(python3 -c 'import open_terminal, os; print(os.path.dirname(os.path.d
 # ArtCraft-Kommandozeilen (Option craft_apps): Versionen wie bei ArtCraft MCP (LightCraft nur hier),
 # gepflegt von .github/scripts/update_versions.py. Geladen werden sie erst beim Start und nur die
 # gewählten (/usr/local/bin/terminal-craft, nach /data/craft), damit das Image nicht um ~550 MB wächst.
-ARG VECTORCRAFT_VERSION=0.25.3
+ARG VECTORCRAFT_VERSION=0.26.0
 ARG PHOTOCRAFT_VERSION=0.24.6
 ARG PDFCRAFT_VERSION=0.23.2
 ARG LIGHTCRAFT_VERSION=0.23.0

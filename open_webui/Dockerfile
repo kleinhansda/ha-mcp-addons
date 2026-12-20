@@ -4,7 +4,7 @@
 # in den Einstellungen gewählt sind; mit externen Embeddings bleibt der Speicherbedarf klein.
 # OPEN_WEBUI_VERSION und version in config.yaml pflegt .github/workflows/update.yml
 # (neue Releases nach bestandenem Test). Eigene Änderungen: version mit Endung .N (z. B. 0.13.3.2; nicht -N, das hält Home Assistant für eine Vorabversion).
-ARG OPEN_WEBUI_VERSION=0.14.0
+ARG OPEN_WEBUI_VERSION=0.14.3
 FROM ghcr.io/open-webui/open-webui:${OPEN_WEBUI_VERSION}
 
 ARG BUILD_ARCH
@@ -19,7 +19,7 @@ LABEL \
 # SearXNG als private Suchmaschine für die Web-Suche, nur auf 127.0.0.1 erreichbar.
 # Eigenes venv, damit sich die Pakete nicht mit denen von Open WebUI beißen. SearXNG hat
 # keine Releases; gepinnt wird ein Commit, aktualisiert wird von Hand.
-ARG SEARXNG_COMMIT=24d2ed53d4df3d2693700beae5c2db3a610e67e3
+ARG SEARXNG_COMMIT=d32e8c0b9d3457cb8fac222ab7696fe0dd1a7504
 RUN set -eux; \
   mkdir -p /opt/searxng; \
   curl -fsSL "https://github.com/searxng/searxng/archive/${SEARXNG_COMMIT}.tar.gz" | tar -xz -C /opt/searxng; \

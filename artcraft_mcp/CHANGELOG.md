@@ -3,6 +3,12 @@
 Neue Versionen der Apps trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.6.21 (2026-12-20)
+
+- VectorCraft 0.25.3 → 0.26.0
+- CADCraft 0.21.0 → 0.22.1
+- mcp-auth-proxy 2.11.1 → 2.11.3
+
 ## 1.6.20 (2026-12-16)
 
 - FigCraft 0.20.0 → 0.21.0

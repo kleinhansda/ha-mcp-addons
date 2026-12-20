@@ -4,6 +4,10 @@ Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch e
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist. workspace-mcp und seine
 Abhängigkeiten sind in `requirements.txt` fest eingetragen und werden von Hand aktualisiert.
 
+## 1.0.8 (2026-12-20)
+
+- mcp-auth-proxy 2.11.1 → 2.11.3
+
 ## 1.0.7 (2026-12-03)
 
 - **Gmail senden, nur nach Bestätigung.** Neue Stufe `senden` der Option `gmail` (workspace-mcp

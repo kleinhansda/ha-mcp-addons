@@ -3,6 +3,10 @@
 Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.1.8 (2026-12-20)
+
+- mcp-auth-proxy 2.11.1 → 2.11.3
+
 ## 1.1.7 (2026-12-03)
 
 - Gemeinsame Brücke für den internen Zugang: kann vor ausgewählten Werkzeugen eine Bestätigung des Clients

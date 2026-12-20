@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.14.3 (2026-12-20)
+
+- Open WebUI 0.14.0 → 0.14.3, [Release-Notes](https://github.com/open-webui/open-webui/releases/tag/v0.14.3)
+- Vor dem Update ein Backup anlegen lassen: Datenbank-Migrationen lassen sich nicht rückgängig machen
+- SearXNG (Web-Suche) auf Stand 2026-12-19 (vorher 2026-12-12), [Änderungen](https://github.com/searxng/searxng/compare/24d2ed53d4df...d32e8c0b9d34)
+
 ## 0.14.0.2 (2026-12-13)
 
 - SearXNG (Web-Suche) auf Stand 2026-12-12 (vorher 2026-12-06), [Änderungen](https://github.com/searxng/searxng/compare/41017942909e...24d2ed53d4df)

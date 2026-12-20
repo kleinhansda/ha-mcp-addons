@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.19.4 (2026-12-20)
+
+- VectorCraft-Kommandozeile (craft_apps) 0.25.3 → 0.26.0
+- Open Terminal 0.19.3 → 0.19.4, [Release-Notes](https://github.com/open-webui/open-terminal/releases/tag/v0.19.4)
+
 ## 0.19.3.2 (2026-12-17)
 
 - **Neu: `pdf-pruefen`** prüft PDFs aus den Koordinaten statt nach Augenmaß: Text auf Text, Linie
