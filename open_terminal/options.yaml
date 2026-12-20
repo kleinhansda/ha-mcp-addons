@@ -67,23 +67,25 @@ entries:
     description: One package per entry, as for pip, e.g. rembg or pandas==2.2.3 (with version = pinned).
 - key: craft_apps
   default: []
-  schema: ["list(vectorcraft|photocraft|pdfcraft|lightcraft)?"]
+  schema: ["list(vectorcraft|photocraft|pdfcraft|lightcraft|solidcraft)?"]
   de:
-    name: ArtCraft-Kommandozeilen
+    name: Craft-Kommandozeilen
     description: >-
       vectorcraft-cli (Vektorgrafik, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (Bildbearbeitung mit
-      Ebenen, .pcraft/.psd), pdfcraft-cli (PDF) und lightcraft-cli (Fotos und RAW entwickeln: Belichtung,
-      Begradigen, Perspektive, Retusche, Export) im Terminal, ohne Fenster; jede mit einer Befehlsliste als
+      Ebenen, .pcraft/.psd), pdfcraft-cli (PDF), lightcraft-cli (Fotos und RAW entwickeln: Belichtung,
+      Begradigen, Perspektive, Retusche, Export) und solidcraft-cli (3D-CAD: Bauteile, Ansichten, Renderbilder,
+      technische Zeichnungen als PDF/SVG/DXF, Export STEP/STL/3MF; großer Download) im Terminal, ohne Fenster; jede mit einer Befehlsliste als
       JSON (commands, run). Werden beim Start im Hintergrund geladen (VectorCraft, PhotoCraft und PdfCraft
       in derselben Version wie bei ArtCraft MCP), gegen die Prüfsummen des Releases geprüft und in
       /data/craft abgelegt (nicht im Backup). Dateien und Schriften wie im Terminal, z. B. /share/hannesbraeu
       und /share/fonts. Abwählen entfernt die App wieder.
   en:
-    name: ArtCraft command lines
+    name: Craft command lines
     description: >-
       vectorcraft-cli (vector graphics, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (layered image editing,
-      .pcraft/.psd), pdfcraft-cli (PDF) and lightcraft-cli (develop photos and raw files: exposure,
-      straightening, perspective, retouching, export) in the terminal, without a window; each with a command
+      .pcraft/.psd), pdfcraft-cli (PDF), lightcraft-cli (develop photos and raw files: exposure,
+      straightening, perspective, retouching, export) and solidcraft-cli (3D CAD: parts, views, renders,
+      technical drawings as PDF/SVG/DXF, export STEP/STL/3MF; large download) in the terminal, without a window; each with a command
       list as JSON (commands, run). Downloaded in the background at start (VectorCraft, PhotoCraft and
       PdfCraft in the same version as in ArtCraft MCP), checked against the release checksums and stored in
       /data/craft (not in the backup). Files and fonts as in the terminal, e.g. /share/hannesbraeu and

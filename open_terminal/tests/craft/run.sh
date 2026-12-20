@@ -77,6 +77,15 @@ check '[ ! -e "$CRAFT_BIN/pdfcraft-cli" ] && [ ! -e "$CRAFT_DIR/pdfcraft-2.0.0" 
 bash "$skript" > "$tmp/log6" 2>&1
 check '[ -z "$(ls "$CRAFT_DIR")" ] && [ ! -e "$CRAFT_BIN/vectorcraft-cli" ]' "ohne Auswahl ist alles entfernt"
 
+# App aus einem anderen Repo (Spalte 5, z. B. SolidCraft bei tangency-labs)
+release tangency-labs/solidcraft 0.68.0 solidcraft-cli solidcraft-cli
+export CRAFT_GITHUB="http://127.0.0.1:$port"
+printf '%s\n' "solidcraft 0.68.0 solidcraft-cli solidcraft-cli tangency-labs/solidcraft" > "$CRAFT_VERSIONEN"
+rc=0; bash "$skript" solidcraft > "$tmp/log7" 2>&1 || rc=$?
+check '[ "$rc" = 0 ] && [ "$("$CRAFT_BIN/solidcraft-cli")" = "tangency-labs/solidcraft 0.68.0" ]' "App aus anderem Repo (Spalte 5) geladen"
+bash "$skript" > /dev/null 2>&1
+check '[ ! -e "$CRAFT_BIN/solidcraft-cli" ] && [ -z "$(ls "$CRAFT_DIR")" ]' "App aus anderem Repo abgewählt entfernt"
+
 # Image und Option passen zusammen: jede App aus dem Dockerfile ist wählbar und umgekehrt
 ot="$hier/../.."
 apps_docker=$(grep -oE '^    "[a-z]+ \$\{[A-Z]+_VERSION\} ' "$ot/Dockerfile" | grep -oE '"[a-z]+' | tr -d '"' | sort | tr '\n' ' ')

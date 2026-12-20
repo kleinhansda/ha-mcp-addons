@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.19.4.1 (2026-12-20)
+
+- **Neu in `craft_apps`: `solidcraft`** lädt `solidcraft-cli` 0.68.0 (SolidCraft von Tangency Labs,
+  parametrisches 3D-CAD): Bauteile aus Befehlsskripten, Ansichten und Renderbilder als PNG, technische
+  Zeichnungen mit Ansichten und Maßen als PDF/SVG/DXF, Export STEP/STL/3MF. Geprüft gegen die
+  Prüfsummen des Releases; die Version hält `update_versions.py` aktuell.
+- `terminal-craft` kennt eine fünfte Spalte mit dem Release-Repo (für Apps außerhalb von storytold).
+- `craft-schutz` sichert zusätzlich `--save`, `--json-out`, `--profile-out` und Zielpfade in
+  `solidcraft-cli`-Skripten und `exec`-Parametern (z. B. `drawing.export {"path": …}`).
+
 ## 0.19.4 (2026-12-20)
 
 - VectorCraft-Kommandozeile (craft_apps) 0.25.3 → 0.26.0

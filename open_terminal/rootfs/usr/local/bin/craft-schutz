@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Schutz um die ArtCraft-Kommandozeilen (vectorcraft-cli, photocraft-cli, pdfcraft-cli, lightcraft-cli).
+"""Schutz um die Craft-Kommandozeilen (vectorcraft-cli, photocraft-cli, pdfcraft-cli, lightcraft-cli, solidcraft-cli).
 
 terminal-craft legt in /usr/local/bin statt eines Links einen kleinen Wrapper an, der dieses Skript mit
 dem echten Programm aufruft. Die Programme selbst überschreiben vorhandene Dateien ohne Rückfrage, auch
@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 
 RASTER = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
-AUSGABE_FLAGS = {"--out", "-o", "--output", "--export"}
+AUSGABE_FLAGS = {"--out", "-o", "--output", "--export", "--save", "--json-out", "--profile-out"}
 EINGABE_FLAGS = {"--in", "--import"}
 # Schlüssel in key=value (lightcraft, pdfcraft) und in JSON-Parametern, die eine Zieldatei nennen
 AUSGABE_SCHLUESSEL = {"path", "out", "output", "outPath", "output_path", "out_path", "diffPath", "dest", "destination"}
@@ -193,6 +193,17 @@ def main() -> None:
             ausgaben.append(pos[0])
     if name.startswith("lightcraft") and sub == "render" and pos:
         eingaben.append(pos[0])
+    if name.startswith("solidcraft"):
+        # Befehlsskripte (run/eval/snapshot/render script.json) und exec-Parameter als JSON:
+        # Zielpfade wie drawing.export/file.export {"path": …} vorher sichern
+        for p in pos:
+            try:
+                if p.lstrip().startswith(("{", "[")):
+                    json_pfade(json.loads(p), ausgaben)
+                elif p.endswith(".json") and Path(p).is_file():
+                    json_pfade(json.loads(Path(p).read_text(encoding="utf-8")), ausgaben)
+            except (OSError, ValueError):
+                pass
 
     if name.startswith("vectorcraft"):
         quelle = (eingaben or [None])[0]

@@ -156,7 +156,7 @@ das Terminal nicht ändern darf.
 | `api_key` | Leer = beim ersten Start erzeugt und in `/data/api_key` gespeichert. Eigener Wert möglich; dann in Open WebUI denselben eintragen |
 | `work_dir` | Arbeitsordner unter `/share`, im Terminal als `~/work`. Leer = kein Link |
 | `writable_dirs` | Ordner relativ zu `/share`, in die das Terminal zusätzlich schreiben darf, siehe [Pfade und Schreibrechte](#pfade-und-schreibrechte) |
-| `craft_apps` | ArtCraft-Kommandozeilen `vectorcraft-cli`, `photocraft-cli`, `pdfcraft-cli`, `lightcraft-cli`, siehe [Grafik, Fotos und PDF ohne Fenster](#grafik-fotos-und-pdf-ohne-fenster-craft_apps) |
+| `craft_apps` | Craft-Kommandozeilen `vectorcraft-cli`, `photocraft-cli`, `pdfcraft-cli`, `lightcraft-cli`, `solidcraft-cli`, siehe [Grafik, Fotos und PDF ohne Fenster](#grafik-fotos-und-pdf-ohne-fenster-craft_apps) |
 | `multi_user`, `admin_users`, `family_dir` | Mehrbenutzer, siehe [Mehrbenutzer](#mehrbenutzer-familie) |
 | `coding_agents` | Coding-Agenten, die Open WebUI im Terminal starten darf (z. B. `claude-code`, `codex`; jeder braucht ein Konto beim Anbieter). Leer = keine; Open Terminal fragt dann auch keine Modelle ab |
 | `webdav` | WebDAV-Ziel für rclone, siehe [WebDAV](#webdav-nur-administratoren) |
@@ -414,8 +414,8 @@ bleibt dann mit Zeitstempel daneben liegen. Schriften im Etikett müssen unter `
 
 ## Grafik, Fotos und PDF ohne Fenster (`craft_apps`)
 
-Mit der Option `craft_apps` lädt die App die Kommandozeilen von VectorCraft, PhotoCraft, PdfCraft
-und LightCraft ins Terminal. Sie laufen ohne Fenster, lesen und schreiben dieselben Dateien wie das Terminal (mit
+Mit der Option `craft_apps` lädt die App die Kommandozeilen von VectorCraft, PhotoCraft, PdfCraft,
+LightCraft und SolidCraft ins Terminal. Sie laufen ohne Fenster, lesen und schreiben dieselben Dateien wie das Terminal (mit
 dessen Schreibrechten) und nehmen Schriften aus `/share/fonts` und `~/work/fonts`. Ein Modell
 arbeitet damit direkt im Terminal, ohne den Umweg über die App ArtCraft MCP.
 
@@ -425,6 +425,7 @@ arbeitet damit direkt im Terminal, ohne den Umweg über die App ArtCraft MCP.
 | `photocraft-cli` | Bildbearbeitung mit Ebenen: `.pcraft`, `.psd`, `.png`, `.jpg`, `.tif`, `.webp` |
 | `pdfcraft-cli` | PDF: Infos, Text, Seiten rendern, zusammenfügen, teilen, bearbeiten |
 | `lightcraft-cli` | Fotos und RAW entwickeln (`.jpg`, `.dng`, `.cr3`, `.arw`, `.nef` u. a.): Belichtung, Begradigen, Perspektive, Flecken entfernen, HDR und Panorama, Export |
+| `solidcraft-cli` | Parametrisches 3D-CAD: Bauteile aus Befehlsskripten, Ansichten (`snapshot`), Renderbilder (`render`), technische Zeichnungen mit Ansichten und Maßen als PDF, SVG, PNG oder DXF, Export STEP, STL, 3MF, OBJ, glTF |
 
 ```bash
 vectorcraft-cli info etikett.vectorcraft            # Objekte, Schriften (fehlende?), Warnungen als JSON
@@ -438,7 +439,19 @@ lightcraft-cli commands > lc_befehle.txt            # alle Befehle mit Parameter
 lightcraft-cli run --import foto.jpg develop.auto crop.autoStraighten \
   app.export path=/tmp/foto_lc.jpg longEdge=2048     # eine JSON-Zeile je Befehl
 lightcraft-cli render foto.dng -o foto.jpg --set light.exposure=0.5 --size 3000
+solidcraft-cli skill solidcraft-modeling            # Anleitung für Modelle (Befehle, Ablauf), vor dem ersten Skript lesen
+solidcraft-cli run teil.json --save teil.sc --out teil.step --out teil.stl
+solidcraft-cli snapshot teil.sc --out /tmp/ansicht.png --width 1200 --height 900
+solidcraft-cli render teil.sc --out /tmp/render.png --width 1200 --height 900
+solidcraft-cli run plan.json --in teil.sc --save teil.sc   # drawing.create {"standard_views": true},
+                                                    # drawing.dimension.from_model, drawing.export {"format": "pdf", "path": …}
 ```
+
+SolidCraft stammt nicht von ArtCraft, sondern von Tangency Labs (`tangency-labs/solidcraft`), und ist
+noch jung (fast täglich neue Versionen). Es ist ein großer Download (rund 160 MB, entpackt gut 400 MB).
+`solidcraft-cli skill` listet die mitgelieferten Anleitungen für Modelle (Modellieren, Prüfen,
+Blech, Mechanik). Zeichnungen aus `drawing.export` mit `pdf-pruefen` prüfen: Rahmen und Schriftfeld
+der Zeichnung erzeugen dort Meldungen am Rand und an Feldlinien, die zur Vorlage gehören.
 
 `lightcraft-cli run --import` arbeitet ohne Bibliothek: Das Original bleibt unverändert, Ergebnis ist
 nur, was `app.export` schreibt. Gerechnet wird auf dem Prozessor (Meldung `rendering on the CPU` im
@@ -448,8 +461,8 @@ Protokoll ist normal).
 `craft-schutz` starten. Die Programme überschreiben vorhandene Dateien sonst ohne Rückfrage, auch die
 Eingabedatei. Deshalb:
 
-- Jede vorhandene Datei, in die ein Aufruf schreibt (`--out`, `-o`, `--export`, `path=…`, Pfade in
-  `--params` und Schritte-Dateien, Ziel von `convert`), wird vorher nach `~/.craft-sicherungen/<Zeit>/`
+- Jede vorhandene Datei, in die ein Aufruf schreibt (`--out`, `-o`, `--export`, `--save`, `--json-out`,
+  `path=…`, Pfade in `--params`, Schritte-Dateien und `solidcraft-cli`-Skripten, Ziel von `convert`), wird vorher nach `~/.craft-sicherungen/<Zeit>/`
   kopiert, außer unter `/tmp`. Sicherungen älter als 14 Tage fallen weg.
 - `convert` in die Eingabedatei selbst wird abgelehnt.
 - `vectorcraft-cli`: Text in Pfade (`--outline-text`, `type.createOutlines`) nur, wenn `info` keine
@@ -467,7 +480,7 @@ neben die Datei.
 
 Die Programme werden beim Start im Hintergrund in derselben Version wie in ArtCraft MCP geladen,
 gegen die Prüfsummen des Releases geprüft und nach `/data/craft` gelegt (zusammen gut 550 MB,
-nur die gewählten; LightCraft hat eine eigene Version). Fortschritt und Fehler stehen im App-Protokoll unter `[craft]`. Ist eine
+nur die gewählten; LightCraft und SolidCraft haben eigene Versionen). Fortschritt und Fehler stehen im App-Protokoll unter `[craft]`. Ist eine
 Kommandozeile kurz nach dem Start noch nicht da, läuft der Download noch. Von Hand (als root):
 `terminal-craft vectorcraft photocraft pdfcraft lightcraft`.
 

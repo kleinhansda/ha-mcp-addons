@@ -7,6 +7,7 @@ Quellen und wo ihre Version steht:
     cadcraft, wordcraft, deckcraft, gridcraft,
     figcraft, craft-anything
   storytold/lightcraft                         open_terminal/Dockerfile (Option craft_apps)
+  tangency-labs/solidcraft                     open_terminal/Dockerfile (Option craft_apps, ARG SOLIDCRAFT_VERSION)
   github/github-mcp-server                     github_mcp/Dockerfile (ARG GITHUB_MCP_VERSION)
   @netlify/mcp (npm)                           netlify_mcp/package.json + package-lock.json
   sigbit/mcp-auth-proxy                        jedes Dockerfile (ARG PROXY_VERSION, PROXY_SHA256_*)
@@ -120,9 +121,22 @@ class Repo:
 TERMINAL_DOCKERFILE = "open_terminal/Dockerfile"
 TERMINAL_CRAFT = {"VECTORCRAFT_VERSION", "PHOTOCRAFT_VERSION", "PDFCRAFT_VERSION"}
 # Kommandozeilen nur für Open Terminal (craft_apps), nicht in ArtCraft MCP
+# (Repo, ARG, Paketname, Bezeichnung, Mindestabstand in Tagen): Mit Abstand wird erst erhöht, wenn
+# die eingetragene Version so alt ist (SolidCraft erscheint fast täglich, sonst jede Nacht ein Neustart).
 TERMINAL_ONLY = [
-    ("storytold/lightcraft", "LIGHTCRAFT_VERSION", "lightcraft", "LightCraft"),
+    ("storytold/lightcraft", "LIGHTCRAFT_VERSION", "lightcraft", "LightCraft", 0),
+    ("tangency-labs/solidcraft", "SOLIDCRAFT_VERSION", "solidcraft-cli", "SolidCraft", 7),
 ]
+
+
+def release_alter_tage(repo: str, version: str) -> float | None:
+    """Alter des Releases v<version> in Tagen, None wenn unbekannt."""
+    try:
+        rel = json.loads(http_get(f"https://api.github.com/repos/{repo}/releases/tags/v{version}", api=True))
+        zeit = dt.datetime.fromisoformat(rel["published_at"].replace("Z", "+00:00"))
+    except (OSError, ValueError, KeyError):
+        return None
+    return (dt.datetime.now(dt.timezone.utc) - zeit).total_seconds() / 86400
 
 
 def check_storytold(r: Repo) -> None:
@@ -147,12 +161,17 @@ def check_storytold(r: Repo) -> None:
                 r.write(TERMINAL_DOCKERFILE, set_arg(terminal, arg, new))
                 r.note("open_terminal", f"{label}-Kommandozeile (craft_apps) {read_arg(terminal, arg)} → {new}")
     r.write(rel, docker)
-    for repo, arg, pkg, label in TERMINAL_ONLY:
+    for repo, arg, pkg, label, abstand in TERMINAL_ONLY:
         terminal = r.read(TERMINAL_DOCKERFILE)
         new = latest_release(repo)["tag_name"].lstrip("v")
         old = read_arg(terminal, arg)
         if new == old:
             continue
+        if abstand:
+            alter = release_alter_tage(repo, old)
+            if alter is not None and alter < abstand:
+                print(f"{label} {new}: {old} ist erst {alter:.1f} Tage alt, erhöht wird nach {abstand} Tagen")
+                continue
         sums = http_get(f"https://github.com/{repo}/releases/download/v{new}/SHA256SUMS.txt").decode()
         missing = [a for a in ("aarch64", "x86_64") if f"  {pkg}-{new}-linux-{a}.tar.gz" not in sums]
         if missing:
