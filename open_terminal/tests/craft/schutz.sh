@@ -11,7 +11,7 @@ fehler=0
 check() { if eval "$1"; then echo "ok   $2"; else echo "FEHL $2"; fehler=$((fehler + 1)); fi; }
 export CRAFT_SICHERUNG="$tmp/sicherung" FAKE_INFO="$tmp/info.json" CRAFT_OHNE_SICHERUNG=/tmp/craft_schutz_
 mkdir -p "$tmp/prog" "$tmp/arbeit"
-for p in vectorcraft-cli lightcraft-cli photocraft-cli pdfcraft-cli; do
+for p in vectorcraft-cli lightcraft-cli photocraft-cli pdfcraft-cli solidcraft-cli; do
   printf '#!/bin/sh\nif [ "$1" = info ]; then cat "$FAKE_INFO"; exit 0; fi\necho "ARGS: $*"\n' > "$tmp/prog/$p"
   chmod 755 "$tmp/prog/$p"
 done
@@ -62,6 +62,18 @@ check '[ -n "$(find "$tmp/sicherung" -name bild.psd)" ]' "photocraft --in-place:
 rm -rf "$tmp/sicherung"; echo seite > "$A/s1.png"
 "$schutz" "$tmp/prog/pdfcraft-cli" render "$A/x.pdf" --page 1 --out "$A/s1.png" > /dev/null 2>&1
 check '[ -n "$(find "$tmp/sicherung" -name s1.png)" ]' "pdfcraft --out gesichert"
+
+sc() { "$schutz" "$tmp/prog/solidcraft-cli" "$@"; }
+rm -rf "$tmp/sicherung"; echo teil > "$A/teil.sc"; echo plan > "$A/plan.pdf"; echo bild > "$A/teil.png"; echo stl > "$A/teil.stl"
+printf '{"commands":[{"command":"drawing.export","params":{"sheet":"S1","format":"pdf","path":"%s"}}]}' "$A/plan.pdf" > "$A/zeichnung.json"
+sc run "$A/zeichnung.json" --in "$A/teil.sc" --save "$A/teil.sc" --out "$A/teil.stl" > /dev/null 2>&1
+check '[ -n "$(find "$tmp/sicherung" -name plan.pdf)" ] && [ -n "$(find "$tmp/sicherung" -name teil.sc)" ] && [ -n "$(find "$tmp/sicherung" -name teil.stl)" ]' "solidcraft run: Pfad im Skript, --save und --out gesichert"
+rm -rf "$tmp/sicherung"
+sc snapshot "$A/teil.sc" --out "$A/teil.png" --width 800 > /dev/null 2>&1
+check '[ -n "$(find "$tmp/sicherung" -name teil.png)" ]' "solidcraft snapshot --out gesichert"
+rm -rf "$tmp/sicherung"
+sc exec --in "$A/teil.sc" drawing.export "{\"sheet\":\"S1\",\"format\":\"pdf\",\"path\":\"$A/plan.pdf\"}" > /dev/null 2>&1
+check '[ -n "$(find "$tmp/sicherung" -name plan.pdf)" ]' "solidcraft exec mit JSON-Parametern: Ziel gesichert"
 
 mkdir -p "$tmp/sicherung/20000101-000000"; touch -d '30 days ago' "$tmp/sicherung/20000101-000000"
 vc info "$A/etikett.vectorcraft" > /dev/null 2>&1

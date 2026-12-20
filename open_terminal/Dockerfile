@@ -149,11 +149,14 @@ ARG VECTORCRAFT_VERSION=0.26.0
 ARG PHOTOCRAFT_VERSION=0.24.6
 ARG PDFCRAFT_VERSION=0.23.2
 ARG LIGHTCRAFT_VERSION=0.23.0
+# SolidCraft (3D-CAD, tangency-labs/solidcraft, nicht ArtCraft): nur hier, eigenes Release-Repo
+ARG SOLIDCRAFT_VERSION=0.68.0
 RUN printf '%s\n' \
     "vectorcraft ${VECTORCRAFT_VERSION} vectorcraft bin/vectorcraft-cli" \
     "photocraft ${PHOTOCRAFT_VERSION} photocraft bin/photocraft-cli" \
     "pdfcraft ${PDFCRAFT_VERSION} pdfcraft-cli pdfcraft-cli" \
     "lightcraft ${LIGHTCRAFT_VERSION} lightcraft bin/lightcraft-cli" \
+    "solidcraft ${SOLIDCRAFT_VERSION} solidcraft-cli solidcraft-cli tangency-labs/solidcraft" \
     > /etc/open-terminal/craft-versionen
 
 RUN chmod 755 /run.sh /usr/local/bin/terminal-pakete /usr/local/bin/terminal-konten /usr/local/bin/terminal-craft /usr/local/bin/craft-schutz /usr/local/bin/cv-pruefen \

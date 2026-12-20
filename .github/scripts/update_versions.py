@@ -7,6 +7,7 @@ Quellen und wo ihre Version steht:
     cadcraft, wordcraft, deckcraft, gridcraft,
     figcraft, craft-anything
   storytold/lightcraft                         open_terminal/Dockerfile (Option craft_apps)
+  tangency-labs/solidcraft                     open_terminal/Dockerfile (Option craft_apps, ARG SOLIDCRAFT_VERSION)
   github/github-mcp-server                     github_mcp/Dockerfile (ARG GITHUB_MCP_VERSION)
   @netlify/mcp (npm)                           netlify_mcp/package.json + package-lock.json
   sigbit/mcp-auth-proxy                        jedes Dockerfile (ARG PROXY_VERSION, PROXY_SHA256_*)
@@ -122,6 +123,7 @@ TERMINAL_CRAFT = {"VECTORCRAFT_VERSION", "PHOTOCRAFT_VERSION", "PDFCRAFT_VERSION
 # Kommandozeilen nur für Open Terminal (craft_apps), nicht in ArtCraft MCP
 TERMINAL_ONLY = [
     ("storytold/lightcraft", "LIGHTCRAFT_VERSION", "lightcraft", "LightCraft"),
+    ("tangency-labs/solidcraft", "SOLIDCRAFT_VERSION", "solidcraft-cli", "SolidCraft"),
 ]
 
 

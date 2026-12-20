@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ArtCraft-Kommandozeilen im Terminal (Option craft_apps): vectorcraft-cli, photocraft-cli, pdfcraft-cli.
-# Lädt jede gewählte App in der Version aus dem Image (/etc/open-terminal/craft-versionen) aus den
-# Releases von storytold, prüft das Archiv gegen SHA256SUMS.txt des Releases und legt nur die
+# Craft-Kommandozeilen im Terminal (Option craft_apps): vectorcraft-cli, photocraft-cli, pdfcraft-cli,
+# lightcraft-cli, solidcraft-cli. Lädt jede gewählte App in der Version aus dem Image
+# (/etc/open-terminal/craft-versionen) aus den Releases von storytold (oder dem Repo in Spalte 5), prüft das Archiv gegen SHA256SUMS.txt des Releases und legt nur die
 # Kommandozeile nach $CRAFT_DIR/<app>-<version>/ (bleibt bei Neustarts erhalten, nicht im Backup).
 # Danach in $CRAFT_BIN ein Wrapper, der das Programm über craft-schutz startet (sichert vorhandene
 # Zieldateien, prüft Schriften vor Text in Pfade, weiße Vorschauen). Ältere Versionen und abgewählte
@@ -9,12 +9,13 @@
 # Beim Start ruft run.sh das als root im Hintergrund auf; von Hand: terminal-craft vectorcraft pdfcraft
 # Ohne Argumente werden alle Apps entfernt.
 # Umgebung (für Tests): CRAFT_DIR (/data/craft), CRAFT_BIN (/usr/local/bin),
-# CRAFT_BASE (https://github.com/storytold), CRAFT_VERSIONEN (/etc/open-terminal/craft-versionen),
+# CRAFT_BASE (https://github.com/storytold), CRAFT_GITHUB (https://github.com), CRAFT_VERSIONEN (/etc/open-terminal/craft-versionen),
 # CRAFT_SCHUTZ (/usr/local/bin/craft-schutz).
 set -uo pipefail
 DIR=${CRAFT_DIR:-/data/craft}
 BIN=${CRAFT_BIN:-/usr/local/bin}
 BASE=${CRAFT_BASE:-https://github.com/storytold}
+GITHUB=${CRAFT_GITHUB:-https://github.com}
 VERSIONEN=${CRAFT_VERSIONEN:-/etc/open-terminal/craft-versionen}
 SCHUTZ=${CRAFT_SCHUTZ:-/usr/local/bin/craft-schutz}
 MARKE="terminal-craft: Wrapper"
@@ -37,8 +38,8 @@ chmod 755 "$DIR"
 gewaehlt=" $* "
 fehler=0
 
-# Zeilen: <app> <version> <asset-name> <pfad der Kommandozeile im Archiv>
-while read -r app version asset inner; do
+# Zeilen: <app> <version> <asset-name> <pfad der Kommandozeile im Archiv> [<owner/repo>, sonst storytold/<app>]
+while read -r app version asset inner repo; do
   case "$app" in ''|\#*) continue ;; esac
   cli=$(basename "$inner")
   ordner="$DIR/$app-$version"
@@ -52,7 +53,7 @@ while read -r app version asset inner; do
   fi
   if [ ! -x "$ziel" ]; then
     name="$asset-$version-linux-$ARCH.tar.gz"
-    url="$BASE/$app/releases/download/v$version"
+    if [ -n "${repo:-}" ]; then url="$GITHUB/$repo/releases/download/v$version"; else url="$BASE/$app/releases/download/v$version"; fi
     tmp=$(mktemp -d)
     log "$app $version: lade $name"
     if curl -fsSL --retry 3 --retry-delay 10 -o "$tmp/$name" "$url/$name" \

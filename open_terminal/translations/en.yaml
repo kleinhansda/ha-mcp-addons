@@ -27,15 +27,16 @@ configuration:
     name: Additional Python packages
     description: One package per entry, as for pip, e.g. rembg or pandas==2.2.3 (with version = pinned).
   craft_apps:
-    name: ArtCraft command lines
+    name: Craft command lines
     description: >-
       vectorcraft-cli (vector graphics, .vectorcraft/.svg/.pdf/.ai), photocraft-cli (layered image editing,
-      .pcraft/.psd), pdfcraft-cli (PDF) and lightcraft-cli (develop photos and raw files: exposure, straightening,
-      perspective, retouching, export) in the terminal, without a window; each with a command list as
-      JSON (commands, run). Downloaded in the background at start (VectorCraft, PhotoCraft and PdfCraft
-      in the same version as in ArtCraft MCP), checked against the release checksums and stored in /data/craft
-      (not in the backup). Files and fonts as in the terminal, e.g. /share/hannesbraeu and /share/fonts.
-      Deselecting removes the app again.
+      .pcraft/.psd), pdfcraft-cli (PDF), lightcraft-cli (develop photos and raw files: exposure, straightening,
+      perspective, retouching, export) and solidcraft-cli (3D CAD: parts, views, renders, technical drawings
+      as PDF/SVG/DXF, export STEP/STL/3MF; large download) in the terminal, without a window; each with
+      a command list as JSON (commands, run). Downloaded in the background at start (VectorCraft, PhotoCraft
+      and PdfCraft in the same version as in ArtCraft MCP), checked against the release checksums and
+      stored in /data/craft (not in the backup). Files and fonts as in the terminal, e.g. /share/hannesbraeu
+      and /share/fonts. Deselecting removes the app again.
   update_packages:
     name: Update packages at every start
     description: >-
