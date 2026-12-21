@@ -122,6 +122,25 @@ Im Admin-Bereich von Open WebUI:
   `http://ca5234a0-tika-gotenberg:9998`.
 - **Audio → Spracherkennung:** OpenAI-kompatibel, z. B. Scaleway mit `whisper-large-v3`, statt
   des lokalen Whisper.
+- **Funktionen → Kontextverdichtung:** einschalten, Token-Schwellenwert z. B. 120.000, Modell
+  für die Verdichtung leer lassen (dann verdichtet das Modell des Chats und kann den Prompt-Cache
+  nutzen). Lange Aufgaben laufen so im selben Chat weiter, auch zwischen zwei Werkzeugschritten.
+
+## Anbieterfehler in langen Antworten
+
+Bricht der Anbieter eines Modells mitten in einer Antwort ab („Provider returned an error“, HTTP
+429 oder 5xx, Verbindungsfehler), beendet Open WebUI sonst die ganze Antwort. Ein Patch dieser App
+wiederholt in der Werkzeug-Schleife genau den gescheiterten Modellaufruf nach 5 und 20 Sekunden.
+Was der gescheiterte Versuch schon geschrieben hatte, wird verworfen; die erledigten
+Werkzeugschritte bleiben. Im Status steht dann „Anbieterfehler, neuer Versuch 2/3“. Erst wenn
+auch der letzte Versuch scheitert, erscheint der Fehler wie bisher.
+
+| Eintrag in `extra_env` | Wirkung |
+|---|---|
+| `ANBIETER_VERSUCHE=3` | Versuche je Schritt (Standard 3, `1` schaltet die Wiederholung ab) |
+
+Der erste Modellaufruf einer Antwort, vor dem ersten Werkzeugschritt, wird nicht wiederholt; dort
+hilft „Neu generieren“.
 
 ## Tool-Server (MCP)
 

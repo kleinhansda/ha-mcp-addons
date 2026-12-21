@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.14.3.1 (2026-12-21)
+
+- Anbieterfehler mitten in einer Antwort (Fehler im Stream, HTTP 429/5xx, Verbindungsfehler)
+  beenden die Antwort nicht mehr sofort: Der gescheiterte Schritt der Werkzeug-Schleife wird nach
+  5 und 20 Sekunden wiederholt, die erledigten Werkzeugschritte bleiben (`ANBIETER_VERSUCHE`,
+  Standard 3). Siehe Dokumentation, „Anbieterfehler in langen Antworten“.
+- Dokumentation: empfohlene Einstellungen für die Kontextverdichtung.
+
 ## 0.14.3 (2026-12-20)
 
 - Open WebUI 0.14.0 → 0.14.3, [Release-Notes](https://github.com/open-webui/open-webui/releases/tag/v0.14.3)
