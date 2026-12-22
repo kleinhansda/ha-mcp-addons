@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.4.2 (2026-12-22)
+
+- VectorCraft-Kommandozeile (craft_apps) 0.26.0 → 0.27.0
+
 ## 0.19.4.1 (2026-12-20)
 
 - **Neu in `craft_apps`: `solidcraft`** lädt `solidcraft-cli` 0.68.0 (SolidCraft von Tangency Labs,
