@@ -1,0 +1,63 @@
+---
+stil: persoenlich
+art: analyse
+title: Stromverbrauch nach Wochentag
+untertitel: Beispiel für einen Analyse-Bericht mit Python
+autor: Beispiel
+fragestellung: An welchen Wochentagen ist der Verbrauch am höchsten, und wie stark schwankt er?
+datenquelle: Erzeugte Beispieldaten (365 Tage, fester Startwert), kein echter Zähler
+datenstand: erzeugt beim Setzen
+jupyter: python3
+---
+
+```{python}
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(7)
+tage = pd.date_range("2026-01-01", periods=365, freq="D")
+wochentage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+basis = 7.5 + 2.5 * np.cos((tage.dayofyear - 15) / 365 * 2 * np.pi)
+d = pd.DataFrame({
+    "Tag": tage,
+    "Wochentag": pd.Categorical([wochentage[t] for t in tage.dayofweek], categories=wochentage, ordered=True),
+    "kWh": basis + np.where(tage.dayofweek >= 5, 1.8, 0) + rng.normal(0, 0.9, len(tage)),
+})
+je_tag = d.groupby("Wochentag", observed=True)["kWh"].agg(["mean", "std", "count"]).reset_index()
+spitze = je_tag.loc[je_tag["mean"].idxmax()]
+```
+
+::: {.callout-note title="Kernaussagen"}
+- Am meisten wird am `{python} spitze["Wochentag"]` verbraucht, im Mittel `{python} zahl(spitze["mean"], 1)` kWh (@tbl-wochentage).
+- Der Jahresgang ist größer als der Unterschied zwischen den Wochentagen (@fig-verlauf).
+:::
+
+# Ergebnisse
+
+```{python}
+#| label: fig-verlauf
+#| fig-cap: Täglicher Verbrauch mit gleitendem Mittel über 14 Tage
+fig, ax = plt.subplots()
+ax.plot(d["Tag"], d["kWh"], lw=0.6, alpha=0.35)
+ax.plot(d["Tag"], d["kWh"].rolling(14, center=True).mean(), lw=1.6)
+ax.set_ylabel("kWh je Tag")
+deutsche_achsen(ax, x=False)
+plt.show()
+```
+
+```{python}
+#| label: tbl-wochentage
+#| tbl-cap: Mittelwert, Streuung und Anzahl der Tage je Wochentag
+tabelle(je_tag, spalten=["Wochentag", "Mittel (kWh)", "Standardabweichung (kWh)", "Tage"])
+```
+
+# Grenzen
+
+Die Daten sind erzeugt: Muster und Zahlen zeigen nur, wie der Bericht aussieht.
+
+# Anhang: Reproduzierbarkeit {.unnumbered}
+
+```{python}
+sitzungsinfo()
+```

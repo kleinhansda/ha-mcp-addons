@@ -231,6 +231,7 @@ dokument brief.md                              # PDF neben der Eingabe, Absender
 dokument bericht.md -f pdf,docx,html --vorschau   # PNG je Seite in ~/.cache/vorschau
 dokument reise.md                              # Reisebericht mit Fotos
 dokument brief.md --absender verein            # anderer eigener Absender (verein.yaml)
+dokument auswertung.qmd -f pdf,html            # Analyse-Bericht (art: analyse) mit R oder Python
 dokument --liste                               # Stile, Arten, eigene Absender
 ```
 
@@ -241,6 +242,7 @@ dokument --liste                               # Stile, Arten, eigene Absender
 | `bericht` | Titelblock, optional Titelbild, Inhaltsverzeichnis (`inhaltsverzeichnis: true`) und Nummerierung, Kopf- und Fußzeile |
 | `notiz` | kurzer Titelblock, eine Seite |
 | `reise` | Reisebericht: Titelbild über die volle Breite, Zeitraum und Orte, je Tag eine Überschrift, Fotos mit Bildunterschrift ohne Nummer |
+| `analyse` | Analyse-Bericht aus Quarto (`.qmd`) mit R oder Python, siehe unten. Muster: `beispiele/analyse.qmd` (R), `beispiele/analyse-py.qmd` (Python) |
 | `vertrag` | Vereinbarung oder Vertrag: Titelblock, Vertragsparteien (`parteien`: Rolle, Name, Anschrift) unter dem Titel, kleinere Abschnittsüberschriften (mit `nummeriert: true` durchnummeriert), am Ende Unterschriftenfelder (`unterschriften`) zu zweit nebeneinander: Ort und Datum (vorgegeben oder Linie zum Ausfüllen), Platz oder Bild für die Unterschrift, Linie, Rolle und Name. Muster: `beispiele/vertrag.md` |
 
 `stil` ist nur das Erscheinungsbild, `art` die Dokumentart: ein Vertrag ist `art: vertrag` mit
@@ -250,6 +252,28 @@ dokument --liste                               # Stile, Arten, eigene Absender
 |---|---|
 | `persoenlich` | angelehnt an IBM Carbon (Apache-2.0): IBM Plex Sans und Mono, Text Grau 100 `#161616`, Akzent Blau 60 `#0f62fe` |
 | `hannesbraeu` | Designsystem HannesBräu: monochrom, Logo, Claim, Titel in dünner Serife. Statt der Systemschriften Avenir Next und Athelas im PDF die freien Schriften Nunito Sans und Crimson Pro; Word nutzt Avenir Next LT Pro (Office-Cloudschrift). Nur für Personen mit eigenem Absender `hannesbraeu.yaml` |
+
+**Analyse-Berichte (`art: analyse`).** Für Auswertungen mit Code, der beim Setzen läuft:
+
+- Code und Meldungen erscheinen nicht im PDF und in Word; im HTML steht der Code eingeklappt
+  („Code“) unter jeder Abbildung und Tabelle. Abschnitte sind nummeriert, Diagramme in Textbreite
+  (6,3 × 3,6 Zoll, 200 dpi). Im YAML-Kopf lässt sich alles überschreiben, z. B. `echo: true`.
+- Unter dem Titel ein Steckbrief aus `fragestellung`, `datenquelle` und `datenstand`.
+- Vor dem ersten Code-Block lädt `dokument` den Hausstil des gewählten Stils, für R
+  `/usr/local/share/dokumente/analyse/stil.R`, für Python `…/stil.py`:
+  - R: `theme_dokument()` als Standard-Theme für ggplot2, Farben `dokument_farben`, deutsche Zahlen
+    (`OutDec = ","`), `zahl(x, 1)`, `prozent(x)`, `tabelle(df)` (Zahlen deutsch, rechtsbündig),
+    `sitzungsinfo()` für den Anhang (R-Version und geladene Pakete).
+  - Python: matplotlib-Stil mit denselben Farben, `zahl()`, `prozent()`, `tabelle(df)` (pandas),
+    `deutsche_achsen(ax)`, `sitzungsinfo()`. Python braucht Jupyter, pandas und matplotlib (im Image).
+- Abbildungen und Tabellen mit Beschriftung und Querverweis über Block-Optionen:
+  `#| label: fig-verlauf` und `#| fig-cap: …`, im Text `@fig-verlauf` („Abbildung 1“);
+  Tabellen entsprechend mit `tbl-`. Kernaussagen als `::: {.callout-note title="Kernaussagen"}`.
+- Wiederverwendbar mit `params:` im Kopf (R: `params$grenzwert`).
+
+Gerüst wie in den Mustern: Kernaussagen, Daten, Ergebnisse, Grenzen, Anhang „Reproduzierbarkeit“
+(`{.unnumbered}`) mit `sitzungsinfo()`. Daten neben der `.qmd` werden relativ gefunden
+(`read.csv("daten.csv")`).
 
 **Absender je Person.** Jede Person legt ihre Absender einmal selbst an, in
 `~/dokumente/absender/` (Administratoren: `/share/dokumente/absender/`):
