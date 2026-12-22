@@ -1,0 +1,78 @@
+---
+stil: persoenlich
+art: analyse
+title: Ozon und Temperatur in New York
+untertitel: Beispiel für einen Analyse-Bericht mit R
+autor: Beispiel
+fragestellung: Wie stark hängt die Ozonbelastung von der Tagestemperatur ab, und unterscheidet sich das zwischen den Monaten?
+datenquelle: Datensatz `airquality` aus R (New York, Mai bis September 1973, tägliche Messungen)
+datenstand: 1973, unverändert aus R übernommen
+params:
+  grenzwert: 80
+---
+
+```{r}
+library(ggplot2)
+d <- na.omit(airquality)
+monate <- c("Mai", "Juni", "Juli", "August", "September")
+d$Monat <- factor(monate[d$Month - 4], levels = monate)
+modell <- lm(Ozone ~ Temp, data = d)
+steigung <- coef(modell)[["Temp"]]
+r2 <- summary(modell)$r.squared
+ueber <- mean(d$Ozone > params$grenzwert)
+```
+
+::: {.callout-note title="Kernaussagen"}
+- Je Grad Fahrenheit steigt das Ozon im Mittel um `r zahl(steigung, 1)` ppb; die Temperatur erklärt `r prozent(r2)` der Streuung (@fig-zusammenhang).
+- An `r prozent(ueber)` der Messtage liegt das Ozon über `r params$grenzwert` ppb, fast nur im Juli und August (@tbl-monate).
+:::
+
+# Daten
+
+Ausgewertet werden `r nrow(d)` Tage mit vollständigen Messungen von `r nrow(airquality)` im Datensatz.
+Tage mit fehlenden Werten sind ausgeschlossen.
+
+# Ergebnisse
+
+## Zusammenhang
+
+```{r}
+#| label: fig-zusammenhang
+#| fig-cap: Ozon und Tageshöchsttemperatur, mit linearer Anpassung
+ggplot(d, aes(Temp, Ozone)) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(method = "lm", formula = y ~ x, se = TRUE, linewidth = 0.8) +
+  labs(x = "Temperatur (°F)", y = "Ozon (ppb)")
+```
+
+## Monate
+
+```{r}
+#| label: tbl-monate
+#| tbl-cap: Mittelwerte je Monat und Anteil der Tage über dem Grenzwert
+m <- aggregate(cbind(Ozone, Temp) ~ Monat, data = d, FUN = mean)
+m$Tage <- as.vector(table(d$Monat))
+m$Ueber <- tapply(d$Ozone > params$grenzwert, d$Monat, mean) * 100
+tabelle(m, spalten = c("Monat", "Ozon (ppb)", "Temperatur (°F)", "Tage", "über Grenzwert (%)"))
+```
+
+```{r}
+#| label: fig-monate
+#| fig-cap: Verteilung der Ozonwerte je Monat
+#| fig-height: 3
+ggplot(d, aes(Monat, Ozone)) +
+  geom_boxplot(width = 0.55, outlier.size = 1) +
+  geom_hline(yintercept = params$grenzwert, linetype = "dashed", colour = dokument_farben[2]) +
+  labs(x = NULL, y = "Ozon (ppb)")
+```
+
+# Grenzen
+
+Ein Jahr, eine Messstation und ein lineares Modell: Der Zusammenhang ist eher gekrümmt als gerade
+(siehe @fig-zusammenhang), und Wind und Sonneneinstrahlung sind nicht berücksichtigt.
+
+# Anhang: Reproduzierbarkeit {.unnumbered}
+
+```{r}
+sitzungsinfo()
+```

@@ -1,5 +1,5 @@
 // Quarto-Erweiterung „dokument“ (Typst-Teil): Briefe nach DIN 5008 (Form B), Anschreiben, Berichte,
-// Notizen, Reiseberichte und Verträge (Parteien, Unterschriften). Stile: "persoenlich" (angelehnt an IBM Carbon: IBM Plex, Grau 100,
+// Notizen, Reiseberichte, Verträge (Parteien, Unterschriften) und Analyse-Berichte (Steckbrief). Stile: "persoenlich" (angelehnt an IBM Carbon: IBM Plex, Grau 100,
 // Blau 60) und "hannesbraeu" (HannesBräu-Designsystem: monochrom, Nunito Sans statt Avenir Next,
 // Crimson Pro statt Athelas). Aufruf normalerweise über `dokument` (Quarto → Typst → PDF);
 // typst-show.typ übergibt die Angaben aus dem YAML-Kopf. Diese Datei ist eine Pandoc-Vorlage:
@@ -235,7 +235,8 @@
 // Überschrift erster Ebene; Fotos als Abbildungen, mehrere nebeneinander mit ::: {layout-ncol=2}.
 #let bericht(stil: "persoenlich", art: "bericht", titel: none, untertitel: none, autor: none,
              datum: none, inhaltsverzeichnis: false, nummeriert: false, absender: (:),
-             titelbild: none, zeitraum: none, orte: none, parteien: (), unterschriften: (), body) = {
+             titelbild: none, zeitraum: none, orte: none, parteien: (), unterschriften: (),
+             fragestellung: none, datenquelle: none, datenstand: none, body) = {
   // Verträge: Abschnittsüberschriften kleiner als im Bericht
   let s = if art == "vertrag" { STILE.at(stil) + (h1: 11.5pt, h2: 10.5pt) } else { STILE.at(stil) }
   let datum = if _leer(datum) { datetime.today().display("[day].[month].[year]") } else { datum }
@@ -253,9 +254,11 @@
         [#counter(page).display() / #counter(page).final().first()])
     })
   show: _grundlage.with(s)
-  set heading(numbering: if nummeriert { "1.1" } else { none })
+  set heading(numbering: if nummeriert or art == "analyse" { "1.1" } else { none })
   let reise = art == "reise"
   show figure: set block(breakable: false)
+  // Analyse: Diagramme in Textbreite (Python-Abbildungen werden beim Speichern beschnitten)
+  show figure.where(kind: image): it => if art == "analyse" { set image(width: 100%); it } else { it }
   // Fotos im Reisebericht ohne „Abbildung n“, nur mit Bildunterschrift
   show figure.caption: it => if reise { it.body } else { it }
   show heading.where(level: 1): it => if reise {
@@ -305,6 +308,16 @@
   if not _leer(untertitel) { block(below: 2mm, text(size: if art == "vertrag" { 10.5pt } else { 13pt }, fill: s.leise, weight: 300, untertitel)) }
   block(above: 3mm, if stil == "persoenlich" { line(length: 18mm, stroke: 1.6pt + s.akzent) } else { line(length: 100%, stroke: 0.4pt + s.linie) })
   v(if art in ("notiz", "vertrag") { 5mm } else { 8mm })
+  // Analyse: Steckbrief (Fragestellung, Daten, Datenstand) unter dem Titel
+  let steckbrief = (("Fragestellung", fragestellung), ("Daten", datenquelle), ("Datenstand", datenstand))
+    .filter(z => not _leer(z.at(1)))
+  if art == "analyse" and steckbrief.len() > 0 {
+    block(width: 100%, fill: s.flaeche, inset: (x: 10pt, y: 9pt), radius: 2pt, below: 8mm,
+      grid(columns: (26mm, 1fr), row-gutter: 6pt, column-gutter: 8pt,
+        ..steckbrief.map(z => (
+          text(size: 0.82em, weight: s.kopf-gewicht, fill: s.leise, z.at(0)),
+          text(size: 0.92em, z.at(1)))).flatten()))
+  }
   if inhaltsverzeichnis {
     outline(title: text(weight: s.kopf-gewicht)[Inhalt], indent: 1em)
     v(6mm)

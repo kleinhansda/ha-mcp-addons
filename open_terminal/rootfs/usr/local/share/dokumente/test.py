@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Selbsttest für `dokument` (läuft beim Bau des Images): alle Beispiele in allen Formaten, dazu
-Absender je Person, Stil hannesbraeu nur mit eigenem Absender, absolute Bildpfade und dass
-vorhandene Dateien im Eingabeordner unberührt bleiben."""
+Absender je Person, Stil hannesbraeu nur mit eigenem Absender, absolute Bildpfade, dass
+vorhandene Dateien im Eingabeordner unberührt bleiben, und Analyse-Berichte mit R und Python."""
 import os
 import shutil
 import subprocess
@@ -77,6 +77,45 @@ with tempfile.TemporaryDirectory() as tmp:
     soll(r.returncode == 0 and len(bilder.strip().splitlines()) >= 4, "Bilder mit relativem und absolutem Pfad im PDF", r)
     soll((a / "notiz.html").read_text() == "ALT" and (a / "notiz_2.html").exists(),
          "vorhandene notiz.html unverändert, Ausgabe als notiz_2.html")
+
+    # 4. Analyse-Berichte: Code aus, Hausstil, Steckbrief, Querverweise; im HTML Code zum Aufklappen
+    def pdftext(p):
+        return subprocess.run(["pdftotext", str(p), "-"], capture_output=True, text=True).stdout
+
+    an = t / "analyse"
+    an.mkdir()
+    py_da = subprocess.run([sys.executable, "-c", "import ipykernel, matplotlib, pandas"], capture_output=True).returncode == 0
+    for name, sprache, code, html_code, paket in (("analyse.qmd", "R", "ggplot(", "geom_point", "ggplot2"),
+                                                  ("analyse-py.qmd", "Python", "plt.subplots", "subplots", "matplotlib")):
+        if sprache == "Python" and not py_da:
+            print("Hinweis: Python-Analyse übersprungen (ipykernel, matplotlib oder pandas fehlen)")
+            continue
+        shutil.copyfile(BASIS / "beispiele" / name, an / name)
+        stamm = Path(name).stem
+        r = lauf([name, "-f", "pdf,docx,html"], leer, an)
+        soll(r.returncode == 0 and all((an / f"{stamm}.{f}").exists() for f in ("pdf", "docx", "html")),
+             f"Analyse mit {sprache} als PDF, Word und HTML", r)
+        if r.returncode:
+            continue
+        txt = pdftext(an / f"{stamm}.pdf")
+        soll(all(x in txt for x in ("Fragestellung", "Abbildung 1", "Tabelle 1", "Reproduzierbarkeit", paket)),
+             f"Analyse {sprache}: Steckbrief, Abbildungs- und Tabellenverweise, Paketliste im PDF")
+        soll(code not in txt and "stil." not in txt, f"Analyse {sprache}: kein Code im PDF")
+        bilder = subprocess.run(["pdfimages", "-list", str(an / f"{stamm}.pdf")], capture_output=True, text=True).stdout
+        soll(len(bilder.strip().splitlines()) >= 3, f"Analyse {sprache}: Diagramm im PDF")
+        html = (an / f"{stamm}.html").read_text(encoding="utf-8")
+        soll("<details" in html and 'class="steckbrief"' in html and html_code in html,
+             f"Analyse {sprache}: HTML mit Steckbrief und aufklappbarem Code")
+        import zipfile
+        docx = zipfile.ZipFile(an / f"{stamm}.docx").read("word/document.xml").decode()
+        soll("Steckbrief" in docx and code not in docx, f"Analyse {sprache}: Word mit Steckbrief, ohne Code")
+    shutil.copyfile(BASIS / "beispiele" / "analyse.qmd", an / "hb.qmd")
+    r = lauf(["hb.qmd", "-s", "hannesbraeu"], leer, an, DOKUMENT_ALLE_STILE="1")
+    soll(r.returncode == 0 and "HANNESBRÄU" in pdftext(an / "hb.pdf"), "Analyse im Stil hannesbraeu", r)
+    (an / "bericht.qmd").write_text("---\nart: bericht\ntitle: Code sichtbar\n---\n\n```{r}\nsumme <- 40 + 2\n```\n")
+    r = lauf(["bericht.qmd"], leer, an)
+    soll(r.returncode == 0 and "40 + 2" in pdftext(an / "bericht.pdf"),
+         "Bericht mit R-Code bleibt unverändert (Code sichtbar, kein Hausstil-Block)", r)
 
 if fehler:
     print(f"{len(fehler)} Fehler")

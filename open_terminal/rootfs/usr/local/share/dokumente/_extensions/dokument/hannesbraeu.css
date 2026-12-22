@@ -24,3 +24,10 @@ th, td { padding: .35em .8em .35em 0; } tr + tr td { border-top: 1px solid var(-
 [data-custom-style="Betreff"] { color: var(--ink); font-weight: 700; margin-bottom: 1.5em; }
 [data-custom-style="Gruss"] { margin-top: 1.5em; margin-bottom: 2.5em; }
 [data-custom-style="Anlagen"] { color: var(--ink); font-weight: 700; margin-top: 1.5em; }
+/* Analyse (art: analyse): Steckbrief, Abbildungen, aufklappbarer Code */
+.steckbrief { background: var(--flaeche); padding: .7em 1em; margin: 0 0 2em; font-size: .92em; }
+.steckbrief p { margin: .2em 0; } .steckbrief strong { color: var(--leise); font-weight: 600; }
+figure { margin: 1.5em 0; } figure img, .cell-output-display img { max-width: 100%; height: auto; }
+figcaption { color: var(--leise); font-size: .88em; margin-top: .4em; }
+details.code-fold { margin: .3em 0 1em; } details.code-fold summary { color: var(--leise); font-size: .85em; cursor: pointer; }
+.callout { border-left: 3px solid var(--akzent, var(--ink, #000)); background: var(--flaeche); padding: .6em 1em; margin: 1.2em 0; }

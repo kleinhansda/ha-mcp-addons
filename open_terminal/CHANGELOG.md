@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.19.4.3 (2026-12-22)
+
+- `dokument`: neue Art `analyse` für Analyse-Berichte aus Quarto mit R oder Python. Code und
+  Meldungen aus (im HTML eingeklappt), nummerierte Abschnitte, Diagramme in Textbreite, Steckbrief
+  (Fragestellung, Daten, Datenstand). Hausstil für Diagramme und Tabellen wird automatisch geladen:
+  ggplot2-Theme und Farben bzw. matplotlib-Stil, deutsche Zahlen, `tabelle()`, `sitzungsinfo()`.
+  Muster `beispiele/analyse.qmd` (R) und `analyse-py.qmd` (Python), beide im Selbsttest beim Bau.
+  Andere Arten bleiben unverändert.
+
 ## 0.19.4.2 (2026-12-22)
 
 - VectorCraft-Kommandozeile (craft_apps) 0.26.0 → 0.27.0

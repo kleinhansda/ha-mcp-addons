@@ -5,11 +5,13 @@
   dokument bericht.md -f pdf,docx,html      # mehrere Formate
   dokument reise.qmd -a reise --vorschau    # Reisebericht mit Fotos, PNG-Vorschau je Seite in ~/.cache/vorschau
   dokument brief.md --absender verein       # anderer Absender als ich.yaml
+  dokument auswertung.qmd -a analyse -f pdf,html   # Analyse-Bericht mit R- oder Python-Code
   dokument --liste                          # Stile, Arten, Absender
   (im YAML-Kopf geht statt --absender auch `absender: verein`)
 
 Arten: brief (DIN 5008, Form B), anschreiben, bericht, notiz, reise, vertrag (Parteien und
-Unterschriften aus dem Kopf). Stil = Erscheinungsbild: persoenlich, dazu hannesbraeu für alle, die
+Unterschriften aus dem Kopf), analyse (Quarto mit R oder Python: Code aus, Hausstil für Diagramme
+und Tabellen, Steckbrief, nummerierte Abschnitte; im HTML Code zum Aufklappen). Stil = Erscheinungsbild: persoenlich, dazu hannesbraeu für alle, die
 einen Absender hannesbraeu.yaml haben.
 Absender: jede Person hat ihre eigenen in ~/dokumente/absender/ (Administratoren:
 /share/dokumente/absender/). Briefe und Anschreiben nehmen ich.yaml, wenn nichts anderes angegeben
@@ -35,7 +37,7 @@ BASIS = Path(os.environ.get("DOKUMENT_BASIS", "/usr/local/share/dokumente"))
 ERWEITERUNG = BASIS / "_extensions" / "dokument"
 ADMIN_HOME = Path("/data/home")
 STILE = ("persoenlich", "hannesbraeu")
-ARTEN = ("brief", "anschreiben", "bericht", "notiz", "reise", "vertrag")
+ARTEN = ("brief", "anschreiben", "bericht", "notiz", "reise", "vertrag", "analyse")
 BRIEFARTEN = ("brief", "anschreiben")
 FORMATE = {"pdf": "dokument-typst", "docx": "dokument-docx", "html": "dokument-html"}
 ENDUNGEN = (".md", ".qmd", ".markdown")
@@ -184,7 +186,14 @@ def arbeitsordner(t: Path, ordner: Path, stamm: str, texte: list[str]) -> Path:
     return d
 
 
-def projekt(t: Path, d: Path, stil: str, absender: Path | None) -> None:
+# Analyse-Berichte: Voreinstellungen für Code und Abbildungen (der YAML-Kopf des Dokuments geht vor)
+ANALYSE_AUSFUEHREN = {"echo": False, "warning": False, "message": False}
+ANALYSE_ABBILDUNG = {"fig-width": 6.3, "fig-height": 3.6, "fig-dpi": 200, "fig-format": "png"}
+ENGINE_R_RE = re.compile(r"^```+\s*\{r[\s,}]", re.M)
+ENGINE_PY_RE = re.compile(r"^```+\s*\{python[\s,}]", re.M)
+
+
+def projekt(t: Path, d: Path, stil: str, absender: Path | None, art: str = "bericht") -> None:
     """_quarto.yml (JSON ist gültiges YAML) mit Absender, Schriften und dem Word-Referenzdokument des Stils."""
     cfg: dict = {
         "project": {"type": "default"},
@@ -193,10 +202,33 @@ def projekt(t: Path, d: Path, stil: str, absender: Path | None) -> None:
             "dokument-docx": {"reference-doc": str(BASIS / "_extensions" / "dokument" / f"referenz-{stil}.docx")},
         },
     }
+    if art == "analyse":
+        cfg["execute"] = dict(ANALYSE_AUSFUEHREN)
+        for f in ("dokument-typst", "dokument-docx", "dokument-html"):
+            cfg["format"].setdefault(f, {}).update(ANALYSE_ABBILDUNG)
+        for f in ("dokument-docx", "dokument-html"):
+            cfg["format"][f]["number-sections"] = True
+        # Im HTML bleibt der Code nachvollziehbar: eingeklappt unter jeder Abbildung und Tabelle
+        cfg["format"]["dokument-html"].update({"echo": True, "code-fold": True, "code-summary": "Code"})
     if absender:
         shutil.copyfile(absender, t / "_absender.yml")
         cfg["metadata-files"] = ["_absender.yml"]
     (t / "_quarto.yml").write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def mit_stil(text: str, stil: str) -> str:
+    """Analyse: unsichtbarer erster Block, der den Hausstil für Diagramme und Tabellen lädt (stil.R oder
+    stil.py), direkt nach dem YAML-Kopf. Ohne R- oder Python-Block bleibt der Text unverändert."""
+    if ENGINE_R_RE.search(text):
+        block = ("```{r}\n#| include: false\n#| echo: false\n"
+                 f'dokument_stil <- "{stil}"\nsource("{BASIS / "analyse" / "stil.R"}")\n```\n\n')
+    elif ENGINE_PY_RE.search(text):
+        block = ("```{python}\n#| include: false\n#| echo: false\n"
+                 f'DOKUMENT_STIL = "{stil}"\nexec(open("{BASIS / "analyse" / "stil.py"}", encoding="utf-8").read())\n```\n\n')
+    else:
+        return text
+    m = KOPF_RE.match(text)
+    return text[: m.end()] + "\n" + block + text[m.end():] if m else block + text
 
 
 def setzen(q: str, quelle: Path, f: str, stil: str, art: str) -> None:
@@ -208,7 +240,7 @@ def setzen(q: str, quelle: Path, f: str, stil: str, art: str) -> None:
         wichtig = [z for z in meldungen if re.search(r"error|fehler|warn|│|^\s*[┌└]", z, re.I)] or meldungen[-25:]
         fehler("Quarto: " + "\n".join(wichtig[-40:]))
     for z in meldungen:
-        if re.search(r"^\s*warning|WARN", z):
+        if re.search(r"^\s*warning|WARN", z) and "Kernel is running over TCP" not in z:
             print(z.strip(), file=sys.stderr)
 
 
@@ -286,9 +318,12 @@ def main() -> None:
         t = Path(tmp)
         texte = [text] + ([ad.read_text(encoding="utf-8", errors="replace")] if ad else [])
         d = arbeitsordner(t, ordner, stamm, texte)
-        projekt(t, d, stil, ad)
+        projekt(t, d, stil, ad, art)
         quelle = d / a.eingabe.name
-        quelle.write_text(ohne_absender_name(text) if "absender" in k else text, encoding="utf-8")
+        inhalt = ohne_absender_name(text) if "absender" in k else text
+        if art == "analyse":
+            inhalt = mit_stil(inhalt, stil)
+        quelle.write_text(inhalt, encoding="utf-8")
         for f in formate:
             setzen(q, quelle, f, stil, art)
             erzeugt = d / f"{stamm}.{f}"
