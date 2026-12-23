@@ -1,5 +1,5 @@
 name: Open Terminal
-version: "0.19.4.3"
+version: "0.19.4.4"
 slug: open_terminal
 description: Open Terminal (Shell, Dateien und Werkzeuge für Modelle in Open WebUI) in einem eigenen Container
 url: https://github.com/kleinhansda/ha-addons/tree/main/open_terminal
@@ -60,6 +60,12 @@ options:
     name: gdrive
     shared_drive_id: ''
     service_account: ''
+  immich:
+    url: ''
+    api_key: ''
+  dawarich:
+    url: ''
+    api_key: ''
 schema:
   api_key: password?
   work_dir: match(^(/share(/[^\s]+)?)?$)?
@@ -101,3 +107,9 @@ schema:
     name: match(^[a-z][a-z0-9_-]{0,30}$)?
     shared_drive_id: match(^([A-Za-z0-9_-]{8,64})?$)?
     service_account: password?
+  immich:
+    url: match(^(https?://\S+)?$)?
+    api_key: password?
+  dawarich:
+    url: match(^(https?://\S+)?$)?
+    api_key: password?

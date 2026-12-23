@@ -161,6 +161,8 @@ elif [ -s "$DATA/homes/.konten" ]; then
 fi
 # WebDAV-Zugang (nur Mehrbenutzer mit Administratoren, sonst entfernt)
 /usr/local/bin/terminal-konten webdav
+# Immich und Dawarich für `reise` (ebenso nur für Administratoren)
+/usr/local/bin/terminal-konten dienste
 
 # Coding-Agenten (Claude Code, Codex …): nur die aus der Option, leer = keine
 AGENTEN=$(jq -r '.coding_agents // [] | join(",")' "$OPTIONS")

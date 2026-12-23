@@ -156,6 +156,35 @@ configuration:
         description: >-
           Inhalt der JSON-Schlüsseldatei des Service-Accounts. Den Service-Account (client_email) in der
           geteilten Ablage als Mitglied mit der Rolle „Mitbearbeiter“ hinzufügen.
+  immich:
+    name: Immich (nur Administratoren)
+    description: >-
+      Zugang zu Immich für Reiseberichte (`reise fotos`): Fotos eines Zeitraums suchen und herunterladen.
+      Wie WebDAV nur im Mehrbenutzer-Modus und nur für Administratoren lesbar. Leere Adresse = aus.
+    fields:
+      url:
+        name: Adresse
+        description: Adresse von Immich, z. B. https://fotos.example.org (ohne /api)
+      api_key:
+        name: API-Schlüssel
+        description: >-
+          In Immich unter Kontoeinstellungen → API-Schlüssel anlegen; Rechte asset.read, asset.view, asset.download
+          genügen. Jederzeit widerrufbar.
+  dawarich:
+    name: Dawarich (nur Administratoren)
+    description: >-
+      Zugang zu Dawarich für Reiseberichte (`reise daten`): Standortpunkte eines Zeitraums für Strecken,
+      Karten und Zusammenfassung. Wie WebDAV nur im Mehrbenutzer-Modus und nur für Administratoren lesbar.
+      Leere Adresse = aus.
+    fields:
+      url:
+        name: Adresse
+        description: >-
+          Adresse von Dawarich; die App dieses Repositorys ist im internen Netz unter http://be60cb4b-dawarich:3000
+          erreichbar.
+      api_key:
+        name: API-Schlüssel
+        description: In Dawarich unter Einstellungen → Konto (API-Schlüssel).
 network:
   8000/tcp: >-
     API. Nur eintragen, wenn Open WebUI auf einem anderen Gerät läuft; dann unbedingt einen eigenen Schlüssel

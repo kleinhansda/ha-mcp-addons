@@ -153,5 +153,33 @@ configuration:
         description: >-
           Contents of the service account's JSON key file. Add the service account (client_email) to the
           shared drive as member with the role "Content manager".
+  immich:
+    name: Immich (administrators only)
+    description: >-
+      Access to Immich for travel reports (`reise fotos`): search and download the photos of a period.
+      Like WebDAV only in multi-user mode and only readable for administrators. Empty URL = off.
+    fields:
+      url:
+        name: URL
+        description: Immich address, e.g. https://photos.example.org (without /api)
+      api_key:
+        name: API key
+        description: >-
+          Create in Immich under Account settings → API keys; the permissions asset.read, asset.view and
+          asset.download are enough. Revocable at any time.
+  dawarich:
+    name: Dawarich (administrators only)
+    description: >-
+      Access to Dawarich for travel reports (`reise daten`): location points of a period for routes, maps
+      and summary. Like WebDAV only in multi-user mode and only readable for administrators. Empty URL
+      = off.
+    fields:
+      url:
+        name: URL
+        description: >-
+          Dawarich address; the app of this repository is reachable on the internal network at http://be60cb4b-dawarich:3000.
+      api_key:
+        name: API key
+        description: In Dawarich under Settings → Account (API key).
 network:
   8000/tcp: API. Only needed if Open WebUI runs on another device; set your own key in that case.

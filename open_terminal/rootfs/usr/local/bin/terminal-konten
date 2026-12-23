@@ -337,10 +337,35 @@ webdav() {
   return 0
 }
 
+dienste() {
+  # Zugänge zu Immich und Dawarich für `reise` (Optionen immich, dawarich) in /data/dienste/zugang.json:
+  # root 0600, Leserecht per ACL nur für die Konten der Administratoren, wie die rclone-Zugangsdaten.
+  local d="$DATA/dienste" f="$DATA/dienste/zugang.json" json a
+  json=$(jq -c '{immich: (.immich // {} | {url: ((.url // "") | sub("/+$"; "")), api_key: (.api_key // "")}),
+                 dawarich: (.dawarich // {} | {url: ((.url // "") | sub("/+$"; "")), api_key: (.api_key // "")})}
+                | with_entries(select(.value.url != "" and .value.api_key != ""))' "$OPTS" 2>/dev/null)
+  if [ -z "$json" ] || [ "$json" = "{}" ]; then rm -rf "$d"; return 0; fi
+  if [ "$(jq -r '.multi_user // false' "$OPTS")" != "true" ] || [ -z "${ADMINS// /}" ]; then
+    log "WARNUNG: Immich/Dawarich nicht eingerichtet – nur im Mehrbenutzer-Modus mit Administratoren (admin_users)"
+    rm -rf "$d"; return 0
+  fi
+  rm -rf "$d"
+  (umask 077; mkdir -p "$d"; printf '%s\n' "$json" > "$f")
+  chown -R root:root "$d"; chmod 700 "$d"; chmod 600 "$f"
+  for a in $ADMINS; do
+    setfacl -m "u:$a:--x" "$d" && setfacl -m "u:$a:r--" "$f" \
+      || log "WARNUNG: Leserecht für $a auf die Immich/Dawarich-Zugänge nicht gesetzt"
+  done
+  log "Reise-Dienste für Administratoren: $(jq -r 'keys | join(", ")' <<<"$json")"
+  unset json
+  return 0
+}
+
 case "${1:-}" in
   start) start ;;
   waechter) waechter ;;
   aufraeumen) aufraeumen ;;
   webdav) webdav ;;
-  *) echo "Aufruf: terminal-konten start|waechter|aufraeumen|webdav" >&2; exit 2 ;;
+  dienste) dienste ;;
+  *) echo "Aufruf: terminal-konten start|waechter|aufraeumen|webdav|dienste" >&2; exit 2 ;;
 esac
