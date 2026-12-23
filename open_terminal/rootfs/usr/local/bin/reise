@@ -1,0 +1,708 @@
+#!/usr/bin/env python3
+"""reise – Daten, Fotos und Karten für Reiseberichte (dokument, Art reise).
+
+Ablauf (alles in einem Ordner, Standard: aktueller Ordner):
+  reise daten --von 2026-10-26 --bis 2026-11-03 --art segeln    # Strecken aus Dawarich → reise.json
+  reise fotos                                                   # Fotos des Zeitraums aus Immich, Kontaktbögen je Tag
+  reise fotos holen T2-04 T2-11 T3-02                           # gewählte Fotos in voller Größe
+  reise karten                                                  # Übersichtskarte und Karte je Tag (OSM, Segeln mit OpenSeaMap)
+  reise bericht --titel "Kroatien 2026"                         # reise.md mit Zusammenfassung, Karten, Fotos
+  dokument reise.md                                             # PDF
+
+Arten: segeln (Strecke in sm, Tempo in kn), motorrad, auto, rad, zu-fuss, faehre, gemischt (je Tag in
+reise.json unter tage[].art festlegen). Statt Dawarich auch --gpx datei.gpx (mehrere möglich).
+Zugänge zu Immich und Dawarich kommen aus den Optionen der App (nur für Administratoren lesbar).
+"""
+import os
+import sys
+
+VENV = "/opt/formular/bin/python3"
+if os.path.exists(VENV) and os.path.realpath(sys.executable) != os.path.realpath(VENV) and not os.environ.get("REISE_KEIN_VENV"):
+    os.execv(VENV, [VENV, *sys.argv])
+
+import argparse
+import datetime as dt
+import io
+import json
+import math
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from PIL import Image, ImageDraw, ImageFont
+
+ZUGANG = Path(os.environ.get("REISE_ZUGANG", "/data/dienste/zugang.json"))
+CACHE = Path(os.environ.get("REISE_CACHE", Path.home() / ".cache" / "reise"))
+KACHELN = os.environ.get("REISE_KACHELN_URL", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+SEEZEICHEN = os.environ.get("REISE_SEEZEICHEN_URL", "https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png")
+NOMINATIM = os.environ.get("REISE_NOMINATIM_URL", "https://nominatim.openstreetmap.org")
+AGENT = "open-terminal-reise/1.0 (Reisebericht; private Nutzung)"
+SCHRIFT = "/usr/local/share/dokumente/schriften"
+
+ARTEN = {
+    "segeln": ("Segeln", "sm", 1852.0, "kn", 1.0),   # Anzeige, Einheit, m je Einheit, Tempo-Einheit, Mindesttempo km/h
+    "motorrad": ("Motorrad", "km", 1000.0, "km/h", 5.0),
+    "auto": ("Auto", "km", 1000.0, "km/h", 5.0),
+    "rad": ("Rad", "km", 1000.0, "km/h", 3.0),
+    "zu-fuss": ("zu Fuß", "km", 1000.0, "km/h", 1.5),
+    "faehre": ("Fähre", "km", 1000.0, "km/h", 3.0),
+}
+MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
+          "Dezember"]
+WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+FARBEN = ["#0f62fe", "#9f1853", "#198038", "#8a3800", "#6929c4", "#005d5d", "#b28600", "#fa4d56"]
+
+
+def fehler(text: str, code: int = 1):
+    print(f"reise: {text}", file=sys.stderr)
+    sys.exit(code)
+
+
+def zugang(dienst: str) -> dict:
+    try:
+        z = json.loads(ZUGANG.read_text()).get(dienst) or {}
+    except PermissionError:
+        fehler(f"Zugang zu {dienst} nur für Administratoren lesbar ({ZUGANG})")
+    except (OSError, ValueError):
+        z = {}
+    if not z.get("url") or not z.get("api_key"):
+        fehler(f"{dienst} ist nicht eingerichtet: Adresse und API-Schlüssel in den Optionen der App Open Terminal eintragen")
+    return z
+
+
+def http(url: str, kopf: dict | None = None, daten: bytes | None = None, versuche: int = 3, zeit: int = 60) -> bytes:
+    kopf = {"User-Agent": AGENT, **(kopf or {})}
+    for n in range(versuche):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, data=daten, headers=kopf), timeout=zeit) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 502, 503, 504) and n + 1 < versuche:
+                time.sleep(2 + 4 * n)
+                continue
+            raise
+        except (urllib.error.URLError, TimeoutError):
+            if n + 1 < versuche:
+                time.sleep(2 + 4 * n)
+                continue
+            raise
+    raise RuntimeError("unerreichbar")
+
+
+def lesen(ordner: Path) -> dict:
+    p = ordner / "reise.json"
+    if not p.exists():
+        fehler(f"{p} fehlt – zuerst: reise daten --von … --bis …")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def schreiben(ordner: Path, r: dict) -> None:
+    p = ordner / "reise.json"
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(p)
+
+
+# ---------------------------------------------------------------- Geometrie
+
+def abstand(a, b) -> float:
+    """Meter zwischen (lat, lon)."""
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371008.8 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def vereinfachen(punkte: list, toleranz_m: float = 15.0) -> list:
+    """Ramer-Douglas-Peucker auf (lat, lon, …), Toleranz in Metern."""
+    if len(punkte) < 3:
+        return punkte
+    lat0 = math.radians(sum(p[0] for p in punkte) / len(punkte))
+
+    def xy(p):
+        return (p[1] * 111320 * math.cos(lat0), p[0] * 110540)
+
+    pts = [xy(p) for p in punkte]
+    behalten = [False] * len(punkte)
+    behalten[0] = behalten[-1] = True
+    stapel = [(0, len(punkte) - 1)]
+    while stapel:
+        a, b = stapel.pop()
+        (x1, y1), (x2, y2) = pts[a], pts[b]
+        dx, dy = x2 - x1, y2 - y1
+        n = math.hypot(dx, dy) or 1e-9
+        best, idx = 0.0, None
+        for i in range(a + 1, b):
+            d = abs(dy * pts[i][0] - dx * pts[i][1] + x2 * y1 - y2 * x1) / n
+            if d > best:
+                best, idx = d, i
+        if idx is not None and best > toleranz_m:
+            behalten[idx] = True
+            stapel += [(a, idx), (idx, b)]
+    return [p for p, k in zip(punkte, behalten) if k]
+
+
+def kennzahlen(punkte: list, mindest_kmh: float) -> dict:
+    """Strecke und Zeit in Bewegung aus (lat, lon, ts); Sprünge über 250 km/h und Lücken über 15 min zählen nicht."""
+    strecke = unterwegs = 0.0
+    maximum = 0.0
+    for a, b in zip(punkte, punkte[1:]):
+        dt_s = b[2] - a[2]
+        if dt_s <= 0:
+            continue
+        d = abstand(a, b)
+        kmh = d / dt_s * 3.6
+        if kmh > 250 or dt_s > 900:
+            continue
+        if kmh >= mindest_kmh:
+            strecke += d
+            unterwegs += dt_s
+            if dt_s >= 20:
+                maximum = max(maximum, kmh)
+    return {"strecke_m": round(strecke), "unterwegs_s": round(unterwegs), "max_kmh": round(maximum, 1)}
+
+
+# ---------------------------------------------------------------- Quellen
+
+def dawarich_punkte(von: dt.datetime, bis: dt.datetime) -> list:
+    z = zugang("dawarich")
+    punkte, seite = [], 1
+    while True:
+        q = urllib.parse.urlencode({"start_at": von.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                    "end_at": bis.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                    "per_page": 1000, "page": seite, "order": "asc"})
+        try:
+            roh = http(f"{z['url']}/api/v1/points?{q}", {"Authorization": f"Bearer {z['api_key']}", "Accept": "application/json"})
+        except urllib.error.HTTPError as e:
+            fehler(f"Dawarich antwortet mit HTTP {e.code} ({z['url']}/api/v1/points)")
+        except (urllib.error.URLError, TimeoutError, RuntimeError) as e:
+            fehler(f"Dawarich nicht erreichbar ({z['url']}): {e}")
+        teil = json.loads(roh or b"[]")
+        for p in teil:
+            try:
+                genau = p.get("accuracy")
+                if genau is not None and float(genau) > 150:
+                    continue
+                punkte.append((float(p["latitude"]), float(p["longitude"]), int(float(p["timestamp"]))))
+            except (KeyError, TypeError, ValueError):
+                continue
+        if len(teil) < 1000:
+            break
+        seite += 1
+        if seite > 500:
+            break
+    return punkte
+
+
+def gpx_punkte(dateien: list) -> list:
+    punkte = []
+    for f in dateien:
+        baum = ET.parse(f)
+        for el in baum.iter():
+            if el.tag.split("}")[-1] not in ("trkpt", "rtept"):
+                continue
+            zeit = next((c.text for c in el if c.tag.split("}")[-1] == "time"), None)
+            if not zeit:
+                continue
+            ts = dt.datetime.fromisoformat(zeit.replace("Z", "+00:00")).timestamp()
+            punkte.append((float(el.get("lat")), float(el.get("lon")), int(ts)))
+    return sorted(set(punkte), key=lambda p: p[2])
+
+
+def ortsname(lat: float, lon: float, art: str) -> str:
+    cache_f = CACHE / "orte.json"
+    try:
+        cache = json.loads(cache_f.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    schluessel = f"{lat:.3f},{lon:.3f},{art}"
+    if schluessel in cache:
+        return cache[schluessel]
+    name = ""
+    try:
+        q = urllib.parse.urlencode({"format": "jsonv2", "lat": f"{lat:.5f}", "lon": f"{lon:.5f}",
+                                    "zoom": 16 if art == "segeln" else 14, "accept-language": "de"})
+        d = json.loads(http(f"{NOMINATIM}/reverse?{q}", zeit=20, versuche=2))
+        a = d.get("address") or {}
+        if art == "segeln" and d.get("category") in ("leisure", "waterway") and d.get("name"):
+            name = d["name"]
+        name = name or next((a[k] for k in ("city", "town", "village", "hamlet", "municipality", "suburb", "island",
+                                            "county") if a.get(k)), "")
+        time.sleep(1.1)   # Nominatim: höchstens eine Anfrage je Sekunde
+    except Exception:
+        name = ""
+    if not name:
+        name = f"{abs(lat):.3f}°{'N' if lat >= 0 else 'S'} {abs(lon):.3f}°{'O' if lon >= 0 else 'W'}"
+    cache[schluessel] = name
+    CACHE.mkdir(parents=True, exist_ok=True)
+    cache_f.write_text(json.dumps(cache, ensure_ascii=False))
+    return name
+
+
+# ---------------------------------------------------------------- reise daten
+
+def befehl_daten(a) -> None:
+    ordner = Path(a.ordner)
+    ordner.mkdir(parents=True, exist_ok=True)
+    tz = ZoneInfo(a.zeitzone)
+    von_d, bis_d = dt.date.fromisoformat(a.von), dt.date.fromisoformat(a.bis)
+    if bis_d < von_d:
+        fehler("--bis liegt vor --von")
+    von = dt.datetime.combine(von_d, dt.time(0), tz)
+    bis = dt.datetime.combine(bis_d + dt.timedelta(days=1), dt.time(0), tz)
+    punkte = gpx_punkte(a.gpx) if a.gpx else dawarich_punkte(von, bis)
+    punkte = [p for p in punkte if von.timestamp() <= p[2] < bis.timestamp()]
+    if not punkte:
+        fehler("keine Standortpunkte im Zeitraum gefunden")
+    alt = {}
+    if (ordner / "reise.json").exists():
+        alt = {t["datum"]: t for t in json.loads((ordner / "reise.json").read_text()).get("tage", [])}
+    tage = []
+    tag = von_d
+    while tag <= bis_d:
+        anfang = dt.datetime.combine(tag, dt.time(0), tz).timestamp()
+        ende = anfang + 86400
+        p = [x for x in punkte if anfang <= x[2] < ende]
+        art = alt.get(tag.isoformat(), {}).get("art") or (a.art if a.art != "gemischt" else "?")
+        eintrag = {"datum": tag.isoformat(), "art": art, "punkte_roh": len(p)}
+        if p:
+            mindest = ARTEN.get(art, ARTEN["auto"])[4]
+            eintrag.update(kennzahlen(p, mindest))
+            eintrag["track"] = [[round(x[0], 6), round(x[1], 6), x[2]] for x in vereinfachen(p)]
+            eintrag["start"] = {"lat": p[0][0], "lon": p[0][1], "zeit": p[0][2]}
+            eintrag["ziel"] = {"lat": p[-1][0], "lon": p[-1][1], "zeit": p[-1][2]}
+            if not a.ohne_orte:
+                eintrag["start"]["ort"] = ortsname(p[0][0], p[0][1], art)
+                eintrag["ziel"]["ort"] = ortsname(p[-1][0], p[-1][1], art)
+        for k in ("text", "fotos", "titel"):
+            if k in alt.get(tag.isoformat(), {}):
+                eintrag[k] = alt[tag.isoformat()][k]
+        tage.append(eintrag)
+        tag += dt.timedelta(days=1)
+    r = {"art": a.art, "zeitzone": a.zeitzone, "von": a.von, "bis": a.bis,
+         "quelle": "gpx" if a.gpx else "dawarich", "tage": tage}
+    if (ordner / "reise.json").exists():
+        r["fotos"] = json.loads((ordner / "reise.json").read_text()).get("fotos", [])
+    schreiben(ordner, r)
+    for t in tage:
+        if t.get("strecke_m") is None:
+            print(f"{t['datum']}  keine Punkte")
+            continue
+        _, einheit, je, _, _ = ARTEN.get(t["art"], ARTEN["auto"])
+        print(f"{t['datum']}  {t['art']:<9} {t['start'].get('ort', '')} → {t['ziel'].get('ort', '')}  "
+              f"{t['strecke_m'] / je:.1f} {einheit}, {t['unterwegs_s'] / 3600:.1f} h unterwegs")
+    if a.art == "gemischt":
+        print("Art je Tag in reise.json unter tage[].art eintragen (segeln, motorrad, auto, rad, zu-fuss, faehre), "
+              "dann reise daten erneut aufrufen, damit Strecken und Zeiten zur Art passen.")
+    print(ordner / "reise.json")
+
+
+# ---------------------------------------------------------------- reise fotos
+
+def immich(pfad: str, daten: dict | None = None, roh: bool = False, zeit: int = 60):
+    z = zugang("immich")
+    kopf = {"x-api-key": z["api_key"], "Accept": "application/json" if not roh else "*/*"}
+    body = None
+    if daten is not None:
+        kopf["Content-Type"] = "application/json"
+        body = json.dumps(daten).encode()
+    try:
+        r = http(f"{z['url']}/api{pfad}", kopf, body, zeit=zeit)
+    except urllib.error.HTTPError as e:
+        fehler(f"Immich antwortet mit HTTP {e.code} ({pfad})")
+    except (urllib.error.URLError, TimeoutError, RuntimeError) as e:
+        fehler(f"Immich nicht erreichbar ({z['url']}): {e}")
+    return r if roh else json.loads(r)
+
+
+def schrift(groesse: int):
+    for f in ("IBMPlexSans-SemiBold.ttf", "IBMPlexSans-Medium.ttf", "IBMPlexSans-Regular.ttf"):
+        p = Path(SCHRIFT) / f
+        if p.exists():
+            return ImageFont.truetype(str(p), groesse)
+    try:
+        return ImageFont.truetype("DejaVuSans.ttf", groesse)
+    except OSError:
+        return ImageFont.load_default()
+
+
+def kontaktbogen(bilder: list, ziel: Path, titel: str) -> None:
+    """Raster aus (nr, PIL-Bild) mit Nummer unter jedem Bild."""
+    spalten, zelle, rand = 6, 240, 12
+    zeilen = math.ceil(len(bilder) / spalten)
+    w = spalten * (zelle + rand) + rand
+    h = 50 + zeilen * (zelle + 34 + rand) + rand
+    bogen = Image.new("RGB", (w, h), "white")
+    zeichnen = ImageDraw.Draw(bogen)
+    zeichnen.text((rand, 12), titel, fill="#161616", font=schrift(22))
+    klein = schrift(18)
+    for i, (nr, bild) in enumerate(bilder):
+        x = rand + (i % spalten) * (zelle + rand)
+        y = 50 + (i // spalten) * (zelle + 34 + rand)
+        b = bild.copy()
+        b.thumbnail((zelle, zelle))
+        bogen.paste(b, (x + (zelle - b.width) // 2, y + (zelle - b.height) // 2))
+        zeichnen.text((x, y + zelle + 6), nr, fill="#0f62fe", font=klein)
+    bogen.save(ziel, quality=85)
+
+
+def befehl_fotos(a) -> None:
+    ordner = Path(a.ordner)
+    r = lesen(ordner)
+    tz = ZoneInfo(r["zeitzone"])
+    von = dt.datetime.combine(dt.date.fromisoformat(r["von"]), dt.time(0), tz).astimezone(dt.timezone.utc)
+    bis = dt.datetime.combine(dt.date.fromisoformat(r["bis"]) + dt.timedelta(days=1), dt.time(0), tz).astimezone(dt.timezone.utc)
+    funde, seite, cursor = [], 1, None
+    while len(funde) < a.max:
+        q = {"takenAfter": von.isoformat().replace("+00:00", "Z"), "takenBefore": bis.isoformat().replace("+00:00", "Z"),
+             "type": "IMAGE", "withExif": True, "size": 250, "order": "asc"}
+        if cursor:
+            q["cursor"] = cursor
+        else:
+            q["page"] = seite
+        antwort = immich("/search/metadata", q)
+        teil = (antwort.get("assets") or {})
+        funde += teil.get("items") or []
+        cursor = teil.get("nextCursor")
+        if not cursor and not teil.get("nextPage"):
+            break
+        seite += 1
+    funde = funde[: a.max]
+    tage = {t["datum"]: i + 1 for i, t in enumerate(r["tage"])}
+    klein_ordner = ordner / "fotos" / "klein"
+    klein_ordner.mkdir(parents=True, exist_ok=True)
+    bekannt = {f["id"]: f for f in r.get("fotos", [])}
+    fotos, je_tag = [], {}
+    for f in sorted(funde, key=lambda x: x.get("localDateTime") or x.get("fileCreatedAt") or ""):
+        archiviert = f.get("isArchived") or f.get("visibility") == "archive"
+        if f.get("isTrashed") or f.get("visibility") in ("hidden", "locked") or (archiviert and not a.archiv):
+            continue
+        lokal = (f.get("localDateTime") or f.get("fileCreatedAt") or "")[:19]
+        datum = lokal[:10]
+        if datum not in tage:
+            continue
+        n = tage[datum]
+        je_tag[n] = je_tag.get(n, 0) + 1
+        nr = f"T{n}-{je_tag[n]:02d}"
+        e = f.get("exifInfo") or {}
+        eintrag = {"nr": nr, "id": f["id"], "datum": datum, "zeit": lokal[11:16], "lat": e.get("latitude"),
+                   "lon": e.get("longitude"), "ort": e.get("city") or "", "favorit": bool(f.get("isFavorite")),
+                   "bewertung": e.get("rating"), "beschreibung": e.get("description") or "",
+                   "breite": f.get("width") or e.get("exifImageWidth"), "hoehe": f.get("height") or e.get("exifImageHeight"),
+                   "datei": bekannt.get(f["id"], {}).get("datei")}
+        ziel = klein_ordner / f"{nr}.jpg"
+        if not ziel.exists():
+            try:
+                Image.open(io.BytesIO(immich(f"/assets/{f['id']}/thumbnail?size=thumbnail", roh=True))).convert("RGB").save(ziel, quality=82)
+            except Exception as ex:
+                print(f"Vorschau {nr} nicht geladen: {ex}", file=sys.stderr)
+                continue
+        fotos.append(eintrag)
+    r["fotos"] = fotos
+    schreiben(ordner, r)
+    for n in sorted(set(int(f["nr"][1:].split("-")[0]) for f in fotos)):
+        teil = [f for f in fotos if f["nr"].startswith(f"T{n}-")]
+        for s in range(0, len(teil), 36):
+            stueck = teil[s: s + 36]
+            bilder = [(f["nr"] + (" ★" if f["favorit"] else ""), Image.open(klein_ordner / f"{f['nr']}.jpg")) for f in stueck]
+            name = f"kontakt-T{n}" + (f"-{s // 36 + 1}" if len(teil) > 36 else "") + ".jpg"
+            datum = dt.date.fromisoformat(teil[0]["datum"])
+            kontaktbogen(bilder, ordner / "fotos" / name, f"Tag {n} · {WOCHENTAGE[datum.weekday()]}, {datum:%d.%m.%Y} · {len(teil)} Fotos")
+            print(ordner / "fotos" / name)
+    print(f"{len(fotos)} Fotos in {len(je_tag)} Tagen (Vorschauen in {klein_ordner}); Auswahl: reise fotos holen T1-03 …")
+
+
+def befehl_fotos_holen(a) -> None:
+    ordner = Path(a.ordner)
+    r = lesen(ordner)
+    nach_nr = {f["nr"]: f for f in r.get("fotos", [])}
+    (ordner / "fotos").mkdir(exist_ok=True)
+    for nr in a.nummern:
+        f = nach_nr.get(nr)
+        if not f:
+            print(f"{nr}: unbekannt (reise fotos zuerst)", file=sys.stderr)
+            continue
+        ziel = ordner / "fotos" / f"{nr}.jpg"
+        if not ziel.exists():
+            if a.groesse == "original":
+                daten = immich(f"/assets/{f['id']}/original", roh=True, zeit=180)
+            else:
+                daten = immich(f"/assets/{f['id']}/thumbnail?size=preview", roh=True)
+            bild = Image.open(io.BytesIO(daten))
+            try:
+                from PIL import ImageOps
+                bild = ImageOps.exif_transpose(bild)
+            except Exception:
+                pass
+            bild.convert("RGB").save(ziel, quality=88)
+        f["datei"] = f"fotos/{nr}.jpg"
+        print(ziel)
+    schreiben(ordner, r)
+
+
+# ---------------------------------------------------------------- reise karten
+
+def kachel_xy(lat: float, lon: float, z: int):
+    n = 2 ** z
+    x = (lon + 180) / 360 * n
+    lr = math.radians(max(min(lat, 85.0511), -85.0511))
+    y = (1 - math.asinh(math.tan(lr)) / math.pi) / 2 * n
+    return x, y
+
+
+def kachel(url: str, z: int, x: int, y: int, quelle: str):
+    pfad = CACHE / "kacheln" / quelle / str(z) / str(x) / f"{y}.png"
+    if pfad.exists():
+        try:
+            return Image.open(pfad).convert("RGBA")
+        except OSError:
+            pass
+    try:
+        daten = http(url.format(z=z, x=x, y=y), versuche=2, zeit=20)
+        bild = Image.open(io.BytesIO(daten)).convert("RGBA")
+    except Exception:
+        return None
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    bild.save(pfad)
+    return bild
+
+
+def karte(tracks: list, ziel: Path, breite: int, hoehe: int, seezeichen: bool, marken: list) -> bool:
+    """tracks: [(farbe, [(lat, lon), …])], marken: [(lat, lon, text, farbe)]. Gibt zurück, ob Kartengrund geladen wurde."""
+    alle = [p for _, t in tracks for p in t] + [(m[0], m[1]) for m in marken]
+    if not alle:
+        return False
+    la = [p[0] for p in alle]
+    lo = [p[1] for p in alle]
+    rand = 0.12
+    zoom = 16
+    while zoom > 2:
+        x1, y1 = kachel_xy(max(la), min(lo), zoom)
+        x2, y2 = kachel_xy(min(la), max(lo), zoom)
+        if (x2 - x1) * 256 <= breite * (1 - 2 * rand) and (y2 - y1) * 256 <= hoehe * (1 - 2 * rand):
+            break
+        zoom -= 1
+    x1, y1 = kachel_xy(max(la), min(lo), zoom)
+    x2, y2 = kachel_xy(min(la), max(lo), zoom)
+    mx, my = (x1 + x2) / 2 * 256, (y1 + y2) / 2 * 256
+    ox, oy = mx - breite / 2, my - hoehe / 2
+
+    def px(lat, lon):
+        x, y = kachel_xy(lat, lon, zoom)
+        return x * 256 - ox, y * 256 - oy
+
+    bild = Image.new("RGBA", (breite, hoehe), (238, 240, 243, 255))
+    geladen = fehlend = 0
+    quellen = [(KACHELN, "osm")] + ([(SEEZEICHEN, "seamark")] if seezeichen else [])
+    for url, name in quellen:
+        for tx in range(int(ox // 256), int((ox + breite) // 256) + 1):
+            for ty in range(int(oy // 256), int((oy + hoehe) // 256) + 1):
+                if ty < 0 or ty >= 2 ** zoom:
+                    continue
+                k = kachel(url, zoom, tx % (2 ** zoom), ty, name)
+                if k is None:
+                    fehlend += name == "osm"
+                    continue
+                geladen += name == "osm"
+                bild.alpha_composite(k, (int(tx * 256 - ox), int(ty * 256 - oy)))
+    if geladen:
+        # Kartengrund leicht aufhellen, damit der Track hervortritt
+        bild = Image.blend(bild, Image.new("RGBA", bild.size, (255, 255, 255, 255)), 0.18)
+    skala = 2
+    ueber = Image.new("RGBA", (breite * skala, hoehe * skala), (0, 0, 0, 0))
+    z = ImageDraw.Draw(ueber)
+    for farbe, t in tracks:
+        pts = [tuple(c * skala for c in px(p[0], p[1])) for p in t]
+        if len(pts) >= 2:
+            z.line(pts, fill="white", width=11 * skala, joint="curve")
+            z.line(pts, fill=farbe, width=6 * skala, joint="curve")
+    f = schrift(24 * skala)
+    for lat, lon, text, farbe in marken:
+        x, y = (c * skala for c in px(lat, lon))
+        r_ = (11 if text else 6) * skala
+        z.ellipse((x - r_, y - r_, x + r_, y + r_), fill=farbe, outline="white", width=3 * skala)
+        if text:
+            z.text((x + r_ + 4 * skala, y - r_ - 2 * skala), text, fill="#161616", font=f, stroke_width=3 * skala, stroke_fill="white")
+    ueber = ueber.resize((breite, hoehe), Image.LANCZOS)
+    bild.alpha_composite(ueber)
+    zd = ImageDraw.Draw(bild)
+    hinweis = ("© OpenStreetMap-Mitwirkende" + (" · Seezeichen © OpenSeaMap" if seezeichen else "")) if geladen else "ohne Kartengrund (Kacheln nicht erreichbar)"
+    kf = schrift(16)
+    tw = zd.textlength(hinweis, font=kf)
+    zd.rectangle((breite - tw - 18, hoehe - 28, breite, hoehe), fill=(255, 255, 255, 210))
+    zd.text((breite - tw - 9, hoehe - 25), hinweis, fill="#525252", font=kf)
+    bild.convert("RGB").save(ziel, quality=90)
+    return geladen > 0
+
+
+def befehl_karten(a) -> None:
+    ordner = Path(a.ordner)
+    r = lesen(ordner)
+    (ordner / "karten").mkdir(exist_ok=True)
+    tracks, marken = [], []
+    ohne_grund = 0
+    for i, t in enumerate(r["tage"], 1):
+        if not t.get("track"):
+            continue
+        farbe = FARBEN[(i - 1) % len(FARBEN)]
+        tracks.append((farbe, [(p[0], p[1]) for p in t["track"]]))
+        marken.append((t["track"][0][0], t["track"][0][1], str(i), farbe))
+        fotos = [(f["lat"], f["lon"], "", "#161616") for f in r.get("fotos", []) if f.get("datei") and f["datum"] == t["datum"]
+                 and f.get("lat") is not None]
+        tagesmarken = [(t["track"][0][0], t["track"][0][1], t.get("start", {}).get("ort", "Start"), "#198038"),
+                       (t["track"][-1][0], t["track"][-1][1], t.get("ziel", {}).get("ort", "Ziel"), "#da1e28")]
+        ok = karte([(farbe, [(p[0], p[1]) for p in t["track"]])], ordner / "karten" / f"tag-{i}.jpg", a.breite,
+                   int(a.breite * 0.55), t.get("art") == "segeln", fotos + tagesmarken)
+        ohne_grund += not ok
+        t["karte"] = f"karten/tag-{i}.jpg"
+        print(ordner / "karten" / f"tag-{i}.jpg")
+    if tracks:
+        letzter = next(t for t in reversed(r["tage"]) if t.get("track"))
+        marken.append((letzter["track"][-1][0], letzter["track"][-1][1], "", "#da1e28"))
+        ok = karte(tracks, ordner / "karten" / "uebersicht.jpg", a.breite, int(a.breite * 0.62),
+                   any(t.get("art") == "segeln" for t in r["tage"]), marken)
+        ohne_grund += not ok
+        r["karte"] = "karten/uebersicht.jpg"
+        print(ordner / "karten" / "uebersicht.jpg")
+    schreiben(ordner, r)
+    if ohne_grund:
+        print("Hinweis: Kartenkacheln nicht erreichbar, Karten ohne Kartengrund", file=sys.stderr)
+
+
+# ---------------------------------------------------------------- reise bericht
+
+def dauer(s: float) -> str:
+    m = round(s / 60)
+    return f"{m // 60}:{m % 60:02d} h" if m else "–"
+
+
+def zahl(x: float, stellen: int = 1) -> str:
+    return f"{x:,.{stellen}f}".replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def befehl_bericht(a) -> None:
+    ordner = Path(a.ordner)
+    r = lesen(ordner)
+    ziel = ordner / "reise.md"
+    if ziel.exists() and not a.ueberschreiben:
+        fehler(f"{ziel} gibt es schon – mit --ueberschreiben ersetzen (Text dort geht verloren)")
+    von, bis = dt.date.fromisoformat(r["von"]), dt.date.fromisoformat(r["bis"])
+    if von == bis:
+        zeitraum = f"{von.day}. {MONATE[von.month - 1]} {von.year}"
+    elif (von.month, von.year) == (bis.month, bis.year):
+        zeitraum = f"{von.day}.–{bis.day}. {MONATE[bis.month - 1]} {bis.year}"
+    elif von.year == bis.year:
+        zeitraum = f"{von.day}. {MONATE[von.month - 1]} – {bis.day}. {MONATE[bis.month - 1]} {bis.year}"
+    else:
+        zeitraum = f"{von:%d.%m.%Y}–{bis:%d.%m.%Y}"
+    arten_alle = {t["art"] for t in r["tage"] if t.get("strecke_m")}
+    reiseart = {"segeln": "Segeltörn", "motorrad": "Motorradtour", "auto": "Autoreise", "rad": "Radreise",
+                "zu-fuss": "Wanderung"}.get(r["art"], "Reise")
+    orte = []
+    for t in r["tage"]:
+        for k in ("start", "ziel"):
+            o = (t.get(k) or {}).get("ort")
+            if o and (not orte or orte[-1] != o):
+                orte.append(o)
+    fotos = [f for f in r.get("fotos", []) if f.get("datei")]
+    titelbild = a.titelbild or (fotos[0]["datei"] if fotos else None)
+    kopf = ["---", "stil: persoenlich", "art: reise", f"title: {json.dumps(a.titel or reiseart, ensure_ascii=False)}",
+            f"untertitel: {json.dumps(reiseart + ' · ' + zeitraum, ensure_ascii=False)}",
+            f"zeitraum: {json.dumps(zeitraum, ensure_ascii=False)}",
+            f"orte: {json.dumps(orte[:8], ensure_ascii=False)}"]
+    if titelbild:
+        kopf.append(f"titelbild: {titelbild}")
+    kopf.append("---")
+    zeilen = ["| Tag | Datum | Etappe | Art | Strecke | Unterwegs | Ø Tempo |", "|--:|:--|:--|:--|--:|--:|--:|"]
+    summen: dict = {}
+    zeit_summe = 0.0
+    for i, t in enumerate(r["tage"], 1):
+        d = dt.date.fromisoformat(t["datum"])
+        anzeige, einheit, je, tempo_e, _ = ARTEN.get(t["art"], ("?", "km", 1000.0, "km/h", 5))
+        if t.get("strecke_m"):
+            strecke = t["strecke_m"] / je
+            tempo = (t["strecke_m"] / t["unterwegs_s"] * 3.6 / (1.852 if einheit == "sm" else 1)) if t.get("unterwegs_s") else 0
+            etappe = f"{t['start'].get('ort', '')} → {t['ziel'].get('ort', '')}" if t["start"].get("ort") != t["ziel"].get("ort") \
+                else f"rund um {t['start'].get('ort', '')}"
+            summen[einheit] = summen.get(einheit, 0) + strecke
+            zeit_summe += t.get("unterwegs_s", 0)
+            zeilen.append(f"| {i} | {WOCHENTAGE[d.weekday()][:2]} {d:%d.%m.} | {etappe} | {anzeige} | {zahl(strecke)} {einheit} | "
+                          f"{dauer(t.get('unterwegs_s', 0))} | {zahl(tempo)} {tempo_e} |")
+        else:
+            zeilen.append(f"| {i} | {WOCHENTAGE[d.weekday()][:2]} {d:%d.%m.} | {t.get('titel') or 'Ruhetag'} | – | – | – | – |")
+    gesamt = " · ".join(f"{zahl(v)} {k}" for k, v in sorted(summen.items()))
+    zeilen.append(f"| | **Gesamt** | **{len(r['tage'])} Tage** | | **{gesamt or '–'}** | **{dauer(zeit_summe)}** | |")
+    teile = ["\n".join(kopf), "", "# Überblick", "", "\n".join(zeilen), ""]
+    if r.get("karte"):
+        teile += [f"![Route{' – Tag für Tag' if len(r['tage']) > 1 else ''}]({r['karte']})", ""]
+    teile += ["<!-- Zwei, drei Sätze zur Reise insgesamt -->", ""]
+    for i, t in enumerate(r["tage"], 1):
+        d = dt.date.fromisoformat(t["datum"])
+        if t.get("strecke_m") and t["start"].get("ort") != t["ziel"].get("ort"):
+            titel = f"{t['start'].get('ort', '')} → {t['ziel'].get('ort', '')}"
+        else:
+            titel = t.get("titel") or (t.get("start") or {}).get("ort") or "Ruhetag"
+        teile += [f"# Tag {i} · {WOCHENTAGE[d.weekday()]}, {d.day}.{d.month}. · {titel}", ""]
+        if t.get("strecke_m"):
+            anzeige, einheit, je, tempo_e, _ = ARTEN.get(t["art"], ("?", "km", 1000.0, "km/h", 5))
+            teile += [f"*{anzeige} · {zahl(t['strecke_m'] / je)} {einheit} · {dauer(t.get('unterwegs_s', 0))} unterwegs*", ""]
+        teile += [t.get("text") or "<!-- Text zum Tag -->", ""]
+        if t.get("karte"):
+            teile += [f"![Strecke am Tag {i}]({t['karte']})", ""]
+        tf = [f for f in fotos if f["datum"] == t["datum"] and f["datei"] != titelbild]
+        for s in range(0, len(tf), 2):
+            paar = tf[s: s + 2]
+            texte = [(f.get("beschreibung") or f.get("ort") or "").replace("]", ")") for f in paar]
+            if len(paar) == 2:
+                teile += ["::: {layout-ncol=2}", f"![{texte[0]}]({paar[0]['datei']})", "", f"![{texte[1]}]({paar[1]['datei']})", ":::", ""]
+            else:
+                teile += [f"![{texte[0]}]({paar[0]['datei']})", ""]
+    ziel.write_text("\n".join(teile).rstrip() + "\n", encoding="utf-8")
+    print(ziel)
+    if len(arten_alle) > 1 and "?" in arten_alle:
+        print("Hinweis: Art ist nicht für jeden Tag gesetzt (tage[].art in reise.json)", file=sys.stderr)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(prog="reise", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    gemeinsam = argparse.ArgumentParser(add_help=False)
+    gemeinsam.add_argument("--ordner", default=".", help="Ordner der Reise (reise.json, fotos/, karten/)")
+    u = p.add_subparsers(dest="befehl", required=True)
+    d = u.add_parser("daten", parents=[gemeinsam], help="Strecken aus Dawarich oder GPX → reise.json")
+    d.add_argument("--von", required=True)
+    d.add_argument("--bis", required=True)
+    d.add_argument("--art", default="gemischt", choices=[*ARTEN, "gemischt"])
+    d.add_argument("--zeitzone", default="Europe/Berlin")
+    d.add_argument("--gpx", nargs="*", help="GPX-Dateien statt Dawarich")
+    d.add_argument("--ohne-orte", action="store_true", help="keine Ortsnamen nachschlagen")
+    f = u.add_parser("fotos", parents=[gemeinsam], help="Fotos des Zeitraums aus Immich, Kontaktbögen je Tag; 'fotos holen NR …' lädt gewählte")
+    f.add_argument("aktion", nargs="?", choices=["holen"])
+    f.add_argument("nummern", nargs="*")
+    f.add_argument("--max", type=int, default=1500)
+    f.add_argument("--archiv", action="store_true", help="auch archivierte Fotos")
+    f.add_argument("--groesse", default="preview", choices=["preview", "original"])
+    k = u.add_parser("karten", parents=[gemeinsam], help="Übersichtskarte und Karte je Tag")
+    k.add_argument("--breite", type=int, default=1600)
+    b = u.add_parser("bericht", parents=[gemeinsam], help="reise.md (Zusammenfassung, Karten, Fotos) für dokument")
+    b.add_argument("--titel")
+    b.add_argument("--titelbild")
+    b.add_argument("--ueberschreiben", action="store_true")
+    a = p.parse_args()
+    if a.befehl == "daten":
+        befehl_daten(a)
+    elif a.befehl == "fotos" and a.aktion == "holen":
+        befehl_fotos_holen(a)
+    elif a.befehl == "fotos":
+        befehl_fotos(a)
+    elif a.befehl == "karten":
+        befehl_karten(a)
+    else:
+        befehl_bericht(a)
+
+
+if __name__ == "__main__":
+    main()

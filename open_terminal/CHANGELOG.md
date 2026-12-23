@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.19.4.4 (2026-12-23)
+
+- Neu: `reise` für Reiseberichte (Segeltörn, Motorrad, Auto, Rad, zu Fuß, gemischt). Strecken aus
+  Dawarich (oder GPX) je Tag mit Strecke, Zeit in Bewegung, Tempo und Ortsnamen; Fotos des Zeitraums
+  aus Immich mit Kontaktbögen je Tag zum Auswählen; Karten mit OpenStreetMap, bei Segeltörns mit
+  OpenSeaMap-Seezeichen; `reise bericht` schreibt `reise.md` für `dokument`, beginnend mit der
+  Zusammenfassung als Tabelle. Selbsttest beim Bau mit Ersatzservern.
+- Neue Optionen `immich` und `dawarich` (nur für Administratoren lesbar, wie WebDAV).
+
 ## 0.19.4.3 (2026-12-22)
 
 - `dokument`: neue Art `analyse` für Analyse-Berichte aus Quarto mit R oder Python. Code und

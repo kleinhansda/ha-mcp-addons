@@ -392,3 +392,74 @@ entries:
       description: >-
         Contents of the service account's JSON key file. Add the service account (client_email) to the
         shared drive as member with the role "Content manager".
+- section: immich
+  de:
+    name: Immich (nur Administratoren)
+    description: >-
+      Zugang zu Immich für Reiseberichte (`reise fotos`): Fotos eines Zeitraums suchen und
+      herunterladen. Wie WebDAV nur im Mehrbenutzer-Modus und nur für Administratoren lesbar.
+      Leere Adresse = aus.
+  en:
+    name: Immich (administrators only)
+    description: >-
+      Access to Immich for travel reports (`reise fotos`): search and download the photos of a period.
+      Like WebDAV only in multi-user mode and only readable for administrators. Empty URL = off.
+  fields:
+  - key: url
+    default: ""
+    schema: match(^(https?://\S+)?$)?
+    de:
+      name: Adresse
+      description: Adresse von Immich, z. B. https://fotos.example.org (ohne /api)
+    en:
+      name: URL
+      description: Immich address, e.g. https://photos.example.org (without /api)
+  - key: api_key
+    default: ""
+    schema: password?
+    de:
+      name: API-Schlüssel
+      description: >-
+        In Immich unter Kontoeinstellungen → API-Schlüssel anlegen; Rechte asset.read, asset.view,
+        asset.download genügen. Jederzeit widerrufbar.
+    en:
+      name: API key
+      description: >-
+        Create in Immich under Account settings → API keys; the permissions asset.read, asset.view and
+        asset.download are enough. Revocable at any time.
+- section: dawarich
+  de:
+    name: Dawarich (nur Administratoren)
+    description: >-
+      Zugang zu Dawarich für Reiseberichte (`reise daten`): Standortpunkte eines Zeitraums für
+      Strecken, Karten und Zusammenfassung. Wie WebDAV nur im Mehrbenutzer-Modus und nur für
+      Administratoren lesbar. Leere Adresse = aus.
+  en:
+    name: Dawarich (administrators only)
+    description: >-
+      Access to Dawarich for travel reports (`reise daten`): location points of a period for routes,
+      maps and summary. Like WebDAV only in multi-user mode and only readable for administrators.
+      Empty URL = off.
+  fields:
+  - key: url
+    default: ""
+    schema: match(^(https?://\S+)?$)?
+    de:
+      name: Adresse
+      description: >-
+        Adresse von Dawarich; die App dieses Repositorys ist im internen Netz unter
+        http://be60cb4b-dawarich:3000 erreichbar.
+    en:
+      name: URL
+      description: >-
+        Dawarich address; the app of this repository is reachable on the internal network at
+        http://be60cb4b-dawarich:3000.
+  - key: api_key
+    default: ""
+    schema: password?
+    de:
+      name: API-Schlüssel
+      description: In Dawarich unter Einstellungen → Konto (API-Schlüssel).
+    en:
+      name: API key
+      description: In Dawarich under Settings → Account (API key).

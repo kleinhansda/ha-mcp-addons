@@ -163,6 +163,7 @@ das Terminal nicht ändern darf.
 | `webdav2` | Zweites WebDAV-Ziel, z. B. eine zweite Nextcloud, siehe [WebDAV](#webdav-nur-administratoren) |
 | `mailbox_drive` | mailbox.org Drive als zweites WebDAV-Ziel, siehe [WebDAV](#webdav-nur-administratoren) |
 | `gdrive` | Geteilte Ablage in Google Drive für rclone, siehe [Google Drive](#google-drive-nur-administratoren) |
+| `immich`, `dawarich` | Zugänge für Reiseberichte (Fotos, Strecken), siehe [Reiseberichte](#reiseberichte-reise) |
 
 ## Daten und Backup
 
@@ -319,6 +320,48 @@ Die genaue DIN-Lage für Fensterumschläge hat nur das PDF; Word und HTML geben 
 Abstände wieder. Schriften: OFL (Lizenzen im Ordner `schriften`), Logo aus dem Designsystem
 HannesBräu.
 
+
+## Reiseberichte (`reise`)
+
+`reise` sammelt für einen Reisebericht die Strecken aus **Dawarich**, die Fotos aus **Immich** und
+zeichnet Karten (OpenStreetMap, bei Segeltörns mit OpenSeaMap-Seezeichen). Am Ende steht eine
+`reise.md` für `dokument` (Art `reise`), die mit einer Zusammenfassung als Tabelle beginnt.
+
+```bash
+mkdir -p ~/work/reisen/2026-kroatien && cd ~/work/reisen/2026-kroatien
+reise daten --von 2026-10-26 --bis 2026-11-03 --art segeln --zeitzone Europe/Zagreb
+reise fotos                          # Vorschauen und Kontaktbögen je Tag: fotos/kontakt-T1.jpg …
+reise fotos holen T1-03 T1-07 T2-02  # gewählte Fotos in Vorschaugröße (1440 px), --groesse original
+reise karten                         # karten/uebersicht.jpg und karten/tag-N.jpg
+reise bericht --titel "Mitteldalmatien"
+dokument reise.md                    # PDF; Texte je Tag vorher in reise.md ergänzen
+```
+
+| Art (`--art`) | Strecke | Tempo | Bewegung ab |
+|---|---|---|---|
+| `segeln` | Seemeilen (sm) | Knoten (kn) | 1 km/h |
+| `motorrad`, `auto` | km | km/h | 5 km/h |
+| `rad`, `faehre` | km | km/h | 3 km/h |
+| `zu-fuss` | km | km/h | 1,5 km/h |
+| `gemischt` | je Tag: in `reise.json` unter `tage[].art` eintragen, dann `reise daten` erneut aufrufen (Texte, Fotos und Titel je Tag bleiben) | | |
+
+- **Zusammenfassung:** je Tag Datum, Etappe (Start → Ziel, Ortsnamen über Nominatim), Art,
+  Strecke, Zeit in Bewegung und Durchschnittstempo, darunter die Summe; Tage ohne Strecke als
+  „Ruhetag“. „Unterwegs“ zählt nur Abschnitte über der Mindestgeschwindigkeit (Liegezeiten und
+  Pausen nicht), Sprünge über 250 km/h und Lücken über 15 Minuten werden übergangen.
+- **Fotos:** alle Bilder des Zeitraums (ohne Papierkorb, Archiv nur mit `--archiv`), je Tag
+  nummeriert (`T2-05`), Favoriten im Kontaktbogen mit ★. Gewählte Fotos kommen in den Bericht, das
+  erste als Titelbild (`--titelbild` für ein anderes); die Bildunterschrift ist die Beschreibung aus
+  Immich oder der Ort.
+- **Karten:** Übersicht mit allen Tagen (eine Farbe je Tag, Nummer am Start) und je Tag eine Karte
+  mit Start, Ziel und den Orten der gewählten Fotos. Kacheln werden unter `~/.cache/reise/kacheln`
+  zwischengespeichert; sind sie nicht erreichbar, entsteht die Karte ohne Kartengrund.
+- Statt Dawarich: `reise daten … --gpx track1.gpx track2.gpx`.
+
+**Zugänge** (Optionen `immich` und `dawarich`, Adresse und API-Schlüssel): wie WebDAV nur im
+Mehrbenutzer-Modus und nur für Administratoren lesbar (`/data/dienste/zugang.json`). Für Dawarich aus
+diesem Repository genügt die interne Adresse `http://be60cb4b-dawarich:3000`. Der Immich-Schlüssel
+braucht `asset.read`, `asset.view` und `asset.download`.
 
 ## Lebenslauf prüfen (`cv-pruefen`)
 
