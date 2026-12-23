@@ -3,6 +3,11 @@
 Neue Versionen trägt der Workflow `update.yml` automatisch ein,
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist.
 
+## 1.4.6 (2026-12-23)
+
+- github-mcp-server 2.4.1 → 2.4.2
+- mcp-auth-proxy 2.11.3 → 2.11.5
+
 ## 1.4.5 (2026-12-20)
 
 - github-mcp-server 2.3.0 → 2.4.1

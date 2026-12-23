@@ -1,5 +1,5 @@
 name: GitHub MCP
-version: "1.4.5"
+version: "1.4.6"
 slug: github_mcp
 description: Offizieller GitHub-MCP-Server, mit OIDC-Login über mcp-auth-proxy
 url: https://github.com/kleinhansda/ha-addons/tree/main/github_mcp
