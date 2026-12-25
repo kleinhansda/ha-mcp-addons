@@ -150,7 +150,7 @@ RUN site=$(python3 -c 'import open_terminal, os; print(os.path.dirname(os.path.d
 ARG VECTORCRAFT_VERSION=0.27.0
 ARG PHOTOCRAFT_VERSION=0.24.6
 ARG PDFCRAFT_VERSION=0.23.2
-ARG LIGHTCRAFT_VERSION=0.23.0
+ARG LIGHTCRAFT_VERSION=0.24.0
 # SolidCraft (3D-CAD, tangency-labs/solidcraft, nicht ArtCraft): nur hier, eigenes Release-Repo
 ARG SOLIDCRAFT_VERSION=0.68.0
 RUN printf '%s\n' \
