@@ -1,8 +1,8 @@
 """
 title: mailbox.org Kalender & Kontakte
 author: David
-version: 1.0.1
-description: Kalender (CalDAV) und Adressbuch (CardDAV) bei mailbox.org: Termine lesen, eintragen, ändern, Kontakte suchen und pflegen. Direkt per DAV, ohne MCP. Löschen nur mit Ventil.
+version: 1.1.0
+description: Kalender (CalDAV) und Adressbuch (CardDAV) bei mailbox.org: Termine lesen, eintragen, ändern, mit Erinnerung, Kontakte suchen und pflegen. Direkt per DAV, ohne MCP. Löschen nur mit Ventil.
 requirements:
 """
 
@@ -162,6 +162,155 @@ def _ersetzen(zeilen: list, name: str, neu: Optional[list]) -> list:
     return out
 
 
+def _ohne_alarme(zeilen: list) -> list:
+    """VEVENT-Zeilen ohne alle VALARM-Blöcke."""
+    out, drin = [], False
+    for z in zeilen:
+        u = z.upper()
+        if u == "BEGIN:VALARM":
+            drin = True
+        elif u == "END:VALARM" and drin:
+            drin = False
+        elif not drin:
+            out.append(z)
+    return out
+
+
+def _dauer_text(td: timedelta) -> str:
+    m = int(abs(td).total_seconds() // 60)
+    if m == 0:
+        return "zum Beginn"
+    for n, e1, en in ((10080, "Woche", "Wochen"), (1440, "Tag", "Tage"), (60, "Std.", "Std."), (1, "Min.", "Min.")):
+        if m % n == 0:
+            k = m // n
+            return f"{k} {e1 if k == 1 else en} " + ("vorher" if td <= timedelta(0) else "nach Beginn")
+    return f"{m} Min. vorher"
+
+
+def _dauer_ical(td: timedelta) -> str:
+    m = int(abs(td).total_seconds() // 60)
+    vz = "-" if td < timedelta(0) else ""
+    if m and m % 1440 == 0:
+        return f"{vz}P{m // 1440}D"
+    t, mm = divmod(m, 60)
+    tg, h = divmod(t, 24)
+    return f"{vz}P" + (f"{tg}D" if tg else "") + "T" + (f"{h}H" if h else "") + (f"{mm}M" if mm or not h else "")
+
+
+def _ical_dauer(wert: str) -> Optional[timedelta]:
+    m = re.fullmatch(r"([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", wert.strip())
+    if not m:
+        return None
+    td = timedelta(weeks=int(m.group(2) or 0), days=int(m.group(3) or 0), hours=int(m.group(4) or 0),
+                   minutes=int(m.group(5) or 0), seconds=int(m.group(6) or 0))
+    return -td if m.group(1) == "-" else td
+
+
+def _ganztags_text(td: timedelta) -> str:
+    """Versatz ab 0:00 des Termintags -> 'am Tag um 09:00' / '1 Tag vorher um 18:00'."""
+    tage, rest = divmod(int(td.total_seconds() // 60), 1440)
+    uhr = f"{rest // 60:02d}:{rest % 60:02d}"
+    if tage == 0:
+        return f"am Tag um {uhr}"
+    if tage < 0:
+        return f"{-tage} {'Tag' if tage == -1 else 'Tage'} vorher um {uhr}"
+    return f"{tage} {'Tag' if tage == 1 else 'Tage'} danach um {uhr}"
+
+
+def _alarme_lesen(zeilen: list, tz: ZoneInfo, ganztags: bool = False) -> list:
+    """Erinnerungen eines VEVENT als kurze Texte."""
+    out = []
+    for a, b in _bloecke(zeilen, "VALARM"):
+        e = _eigenschaften(zeilen[a:b + 1])
+        if "TRIGGER" not in e:
+            continue
+        p, v = e["TRIGGER"][0]
+        if p.get("VALUE") == "DATE-TIME" or re.fullmatch(r"\d{8}T\d{6}Z?", v.strip()):
+            try:
+                out.append(_lesbar(_ical_zeit(v, p, tz)))
+            except ValueError:
+                pass
+            continue
+        td = _ical_dauer(v)
+        if td is None:
+            continue
+        if ganztags and p.get("RELATED") != "END":
+            out.append(_ganztags_text(td))
+        elif p.get("RELATED") == "END":
+            out.append(_dauer_text(td).replace("vorher", "vor Ende").replace("nach Beginn", "nach Ende"))
+        else:
+            out.append(_dauer_text(td))
+    return out
+
+
+def _alarme_bauen(text: str, art: str, s, titel: str, tz: ZoneInfo) -> tuple:
+    """'15m, 1d' / '09:00' / '2026-12-28T18:00' -> (VALARM-Zeilen, Beschreibungen) oder Fehler (str)."""
+    zeilen, texte = [], []
+    for teil in [x.strip() for x in re.split(r"[,;]", text) if x.strip()]:
+        t = teil.lower().replace(" ", "").replace("vortag", "1d").replace("uhr", "")
+        tu = re.fullmatch(r"(\d+)(?:d|t|tage?n?)(?:vorher)?(?:um)?(\d{1,2}):(\d{2})", t)
+        if art == "date" and not tu:
+            mt = re.fullmatch(r"(\d+)(d|t|tage?n?|w|wochen?)(?:vorher)?", t)
+            if mt:
+                tu = (int(mt.group(1)) * (7 if mt.group(2)[0] == "w" else 1), 9, 0)
+        if tu:
+            k, h, mi = (int(x) for x in (tu.groups() if hasattr(tu, "groups") else tu))
+            if h > 23 or mi > 59:
+                return f"Fehler: Uhrzeit „{teil}“ ungültig."
+            if art == "date":
+                td = timedelta(days=-k, hours=h, minutes=mi)
+                texte.append(_ganztags_text(td))
+            else:
+                ab = (s - timedelta(days=k)).replace(hour=h, minute=mi, second=0, microsecond=0)
+                td = ab - s
+                texte.append(_dauer_text(td) if ab.time() == s.time() else _lesbar(ab))
+            if td > timedelta(0) and art != "date":
+                return f"Fehler: Erinnerung „{teil}“ läge nach dem Beginn."
+            zeilen += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_esc(titel)}", "TRIGGER:" + _dauer_ical(td), "END:VALARM"]
+            continue
+        m = re.fullmatch(r"(\d+)(m|min|minuten?|h|std|stunden?|d|t|tage?n?|w|wochen?)(vorher)?", t)
+        uhr = re.fullmatch(r"(\d{1,2}):(\d{2})", t)
+        if t in ("0", "beginn", "zumbeginn", "start"):
+            td = timedelta(0)
+            trig = "TRIGGER:PT0M"
+        elif m:
+            k, e = int(m.group(1)), m.group(2)[0]
+            td = -{"m": timedelta(minutes=k), "h": timedelta(hours=k), "s": timedelta(hours=k), "d": timedelta(days=k),
+                   "t": timedelta(days=k), "w": timedelta(weeks=k)}[e]
+            trig = "TRIGGER:" + _dauer_ical(td)
+        elif uhr:
+            h, mi = int(uhr.group(1)), int(uhr.group(2))
+            if h > 23 or mi > 59:
+                return f"Fehler: Uhrzeit „{teil}“ ungültig."
+            if art == "date":
+                td = timedelta(hours=h, minutes=mi)
+                trig = "TRIGGER:" + _dauer_ical(td)
+                zeilen += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_esc(titel)}", trig, "END:VALARM"]
+                texte.append(_ganztags_text(td))
+                continue
+            ab = s.replace(hour=h, minute=mi, second=0, microsecond=0)
+            if ab > s:
+                return f"Fehler: Erinnerung „{teil}“ läge nach dem Beginn ({s:%H:%M})."
+            td = ab - s
+            zeilen += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_esc(titel)}", "TRIGGER:" + _dauer_ical(td), "END:VALARM"]
+            texte.append(_dauer_text(td) if td == timedelta(0) else _lesbar(ab))
+            continue
+        else:
+            try:
+                ab = datetime.fromisoformat(teil.replace(" ", "T"))
+            except ValueError:
+                return (f"Fehler: Erinnerung „{teil}“ nicht verstanden. Vorlauf wie 15m, 2h, 1d, 1w, "
+                        "eine Uhrzeit am Termintag wie 09:00 oder Datum mit Uhrzeit wie 2026-12-28T18:00.")
+            ab = ab if ab.tzinfo else ab.replace(tzinfo=tz)
+            zeilen += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_esc(titel)}",
+                       f"TRIGGER;VALUE=DATE-TIME:{_utc(ab)}", "END:VALARM"]
+            texte.append(_lesbar(ab.astimezone(tz)))
+            continue
+        zeilen += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_esc(titel)}", trig, "END:VALARM"]
+        texte.append(_ganztags_text(td) if art == "date" else _dauer_text(td))
+    return zeilen, texte
+
+
 # --- Werkzeug ----------------------------------------------------------------------------------
 
 class Tools:
@@ -192,7 +341,7 @@ class Tools:
 
     def _konfig(self) -> Optional[str]:
         if not self.valves.benutzer or not self.valves.passwort:
-            return "Fehler: Benutzer oder Passwort fehlt. David muss beides in den Ventilen des Werkzeugs „mailbox.org Kalender & Kontakte“ eintragen."
+            return "Fehler: Benutzer oder Passwort fehlt. Der Nutzer muss beides in den Ventilen des Werkzeugs „mailbox.org Kalender & Kontakte“ eintragen."
         return None
 
     def _sauber(self, text: str) -> str:
@@ -371,6 +520,7 @@ class Tools:
                     "ort": _text(e.get("LOCATION", [({}, "")])[0][1]),
                     "text": _text(e.get("DESCRIPTION", [({}, "")])[0][1]),
                     "status": e.get("STATUS", [({}, "")])[0][1].upper(),
+                    "erinnerung": _alarme_lesen(zeilen[a:b + 1], tz, not isinstance(s, datetime)),
                 })
         return out
 
@@ -477,6 +627,8 @@ class Tools:
                 z += " [abgesagt]"
             if t["serie"]:
                 z += " [Serie]"
+            if t.get("erinnerung"):
+                z += f" [Erinnerung {', '.join(t['erinnerung'])}]"
             z += f" · {t['kalender']} · id {t['id']}"
             if t["text"]:
                 z += f"\n  {t['text'][:160].replace(chr(10), ' ')}"
@@ -486,9 +638,9 @@ class Tools:
         zeilen += [f"Fehler {x}" for x in fehler]
         return "\n".join(zeilen)
 
-    async def mailbox_termin_speichern(self, titel: str = "", start: str = "", ende: str = "", ort: str = "", beschreibung: str = "", kalender: str = "", id: str = "") -> str:
+    async def mailbox_termin_speichern(self, titel: str = "", start: str = "", ende: str = "", ort: str = "", beschreibung: str = "", kalender: str = "", id: str = "", erinnerung: str = "") -> str:
         """
-        Trägt einen Termin ein (ohne id) oder ändert einen bestehenden (mit id aus mailbox_termine_lesen; nur angegebene Felder ändern sich). Nur nach Davids Bestätigung aufrufen.
+        Trägt einen Termin ein (ohne id) oder ändert einen bestehenden (mit id aus mailbox_termine_lesen; nur angegebene Felder ändern sich). Nur nach Bestätigung des Nutzers aufrufen.
         :param titel: Titel des Termins (Pflicht bei neuem Termin)
         :param start: 2026-11-20 (ganztägig) oder 2026-11-20T14:00 (Ortszeit)
         :param ende: wie start; ganztägig = letzter Tag; leer = 1 Stunde bzw. 1 Tag
@@ -496,7 +648,8 @@ class Tools:
         :param beschreibung: optionale Beschreibung
         :param kalender: Name des Kalenders für neue Termine; leer = Standardkalender
         :param id: id eines bestehenden Termins zum Ändern, z. B. Privat/abc.ics
-        :return: Bestätigung mit Wochentag und id oder Fehler
+        :param erinnerung: Benachrichtigung(en), Komma-getrennt: Vorlauf 15m, 2h, 1d, 1w (ganztägig: 1d = Vortag 09:00); Uhrzeit am Termintag 09:00; Tage vorher mit Uhrzeit 1d 18:00; Datum mit Uhrzeit 2026-12-28T18:00; „keine“ entfernt alle. Leer = unverändert bzw. keine
+        :return: Bestätigung mit Wochentag, Erinnerung und id oder Fehler
         """
         f = self._konfig()
         if f:
@@ -530,6 +683,13 @@ class Tools:
                 zeit = ([f"DTSTART:{_utc(s)}"], [f"DTEND:{_utc(en)}"])
                 wann = f"{_lesbar(s)}–" + (f"{en:%H:%M}" if en.date() == s.date() else _lesbar(en))
         jetzt = _utc(datetime.now(timezone.utc))
+        erinnerung = (erinnerung or "").strip()
+        keine = erinnerung.lower() in ("keine", "kein", "nein", "aus", "-")
+
+        def alarme(art, s0, t0):
+            if not erinnerung or keine:
+                return [], []
+            return _alarme_bauen(erinnerung, art, s0, t0, tz)
 
         if not id:
             if not (titel or "").strip() or not zeit:
@@ -546,6 +706,10 @@ class Tools:
                 ev.append(f"LOCATION:{_esc(ort)}")
             if beschreibung:
                 ev.append(f"DESCRIPTION:{_esc(beschreibung)}")
+            al = alarme(art, s, titel.strip())
+            if isinstance(al, str):
+                return al
+            ev += al[0]
             ev.append("END:VEVENT")
             ics = "\r\n".join(_falten(z) for z in ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Open WebUI//mailbox_dav//DE", "CALSCALE:GREGORIAN", *ev, "END:VCALENDAR"]) + "\r\n"
             ziel = url.rstrip("/") + f"/{uid}.ics"
@@ -555,7 +719,8 @@ class Tools:
                 return f"Fehler: mailbox.org nicht erreichbar ({type(e).__name__}: {e})."
             if st >= 400:
                 return self._fehler(st, text, "dem Eintragen")
-            return f"Eingetragen in {name}: {titel.strip()}, {wann}" + (f", {ort}" if ort else "") + f" · id {name}/{uid}.ics"
+            return (f"Eingetragen in {name}: {titel.strip()}, {wann}" + (f", {ort}" if ort else "")
+                    + (f", Erinnerung {', '.join(al[1])}" if al[1] else ", ohne Erinnerung") + f" · id {name}/{uid}.ics")
 
         name, ziel, f = self._id_aufloesen(kal, id)
         if f:
@@ -576,8 +741,8 @@ class Tools:
         e = _eigenschaften(ev)
         if zeit and ("RRULE" in e or len(bl) > 1):
             return "Fehler: Serientermin – Uhrzeit oder Datum bitte in der Kalender-App ändern; Titel, Ort und Beschreibung gehen hier."
-        if not (titel or ort or beschreibung or zeit):
-            return "Fehler: Nichts zu ändern (titel, start/ende, ort oder beschreibung angeben)."
+        if not (titel or ort or beschreibung or zeit or erinnerung):
+            return "Fehler: Nichts zu ändern (titel, start/ende, ort, beschreibung oder erinnerung angeben)."
         if titel:
             ev = _ersetzen(ev, "SUMMARY", [f"SUMMARY:{_esc(titel.strip())}"])
         if ort:
@@ -588,6 +753,22 @@ class Tools:
             ev = _ersetzen(ev, "DURATION", None)
             ev = _ersetzen(ev, "DTSTART", zeit[0])
             ev = _ersetzen(ev, "DTEND", zeit[1])
+        al = None
+        if erinnerung:
+            if zeit:
+                art0, s0 = art, s
+            else:
+                try:
+                    s0 = _ical_zeit(e["DTSTART"][0][1], e["DTSTART"][0][0], tz)
+                except (KeyError, ValueError):
+                    return "Fehler: Termin ohne lesbaren Beginn, Erinnerung bitte in der Kalender-App setzen."
+                art0 = "datetime" if isinstance(s0, datetime) else "date"
+            t0 = titel.strip() if titel else _text(e.get("SUMMARY", [({}, "")])[0][1])
+            al = alarme(art0, s0, t0)
+            if isinstance(al, str):
+                return al
+            ev = _ohne_alarme(ev)
+            ev = ev[:-1] + al[0] + ev[-1:]
         seq = int(re.sub(r"\D", "", e.get("SEQUENCE", [({}, "0")])[0][1]) or 0) + 1
         ev = _ersetzen(ev, "SEQUENCE", [f"SEQUENCE:{seq}"])
         ev = _ersetzen(ev, "LAST-MODIFIED", [f"LAST-MODIFIED:{jetzt}"])
@@ -601,11 +782,12 @@ class Tools:
         if st >= 400:
             return self._fehler(st, text, "dem Ändern")
         t = _text(_eigenschaften(ev).get("SUMMARY", [({}, "")])[0][1])
-        return f"Geändert in {name}: {t}" + (f", {wann}" if zeit else "") + f" · id {id}"
+        return (f"Geändert in {name}: {t}" + (f", {wann}" if zeit else "")
+                + ((f", Erinnerung {', '.join(al[1])}" if al[1] else ", Erinnerung entfernt") if al is not None else "") + f" · id {id}")
 
     async def mailbox_termin_loeschen(self, id: str) -> str:
         """
-        Löscht einen Termin endgültig (bei Serien die ganze Serie). Nur auf Davids ausdrücklichen Wunsch und wenn das Ventil loeschen_erlaubt an ist.
+        Löscht einen Termin endgültig (bei Serien die ganze Serie). Nur auf ausdrücklichen Wunsch des Nutzers und wenn das Ventil loeschen_erlaubt an ist.
         :param id: id aus mailbox_termine_lesen, z. B. Privat/abc.ics
         :return: Bestätigung oder Fehler
         """
@@ -613,7 +795,7 @@ class Tools:
         if f:
             return f
         if not self.valves.loeschen_erlaubt:
-            return "Fehler: Löschen ist abgeschaltet (Ventil loeschen_erlaubt). David kann den Termin in der Kalender-App löschen."
+            return "Fehler: Löschen ist abgeschaltet (Ventil loeschen_erlaubt). Der Nutzer kann den Termin in der Kalender-App löschen."
         kal, _, f = await self._sammlungen()
         if f:
             return f
@@ -716,7 +898,7 @@ class Tools:
 
     async def mailbox_kontakt_speichern(self, name: str = "", email: str = "", telefon: str = "", firma: str = "", adresse: str = "", geburtstag: str = "", notiz: str = "", id: str = "") -> str:
         """
-        Legt einen Kontakt an (ohne id) oder ergänzt einen bestehenden (mit id aus mailbox_kontakte_suchen). E-Mail und Telefon kommen beim Ergänzen dazu, ohne vorhandene zu entfernen; Name, Firma, Adresse, Geburtstag und Notiz werden ersetzt. Nur nach Davids Bestätigung aufrufen.
+        Legt einen Kontakt an (ohne id) oder ergänzt einen bestehenden (mit id aus mailbox_kontakte_suchen). E-Mail und Telefon kommen beim Ergänzen dazu, ohne vorhandene zu entfernen; Name, Firma, Adresse, Geburtstag und Notiz werden ersetzt. Nur nach Bestätigung des Nutzers aufrufen.
         :param name: voller Name, z. B. Anna Müller (Pflicht bei neuem Kontakt)
         :param email: E-Mail-Adresse
         :param telefon: Telefonnummer
