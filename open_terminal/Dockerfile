@@ -152,7 +152,7 @@ ARG PHOTOCRAFT_VERSION=0.24.6
 ARG PDFCRAFT_VERSION=0.23.2
 ARG LIGHTCRAFT_VERSION=0.24.0
 # SolidCraft (3D-CAD, tangency-labs/solidcraft, nicht ArtCraft): nur hier, eigenes Release-Repo
-ARG SOLIDCRAFT_VERSION=0.68.0
+ARG SOLIDCRAFT_VERSION=0.73.0
 RUN printf '%s\n' \
     "vectorcraft ${VECTORCRAFT_VERSION} vectorcraft bin/vectorcraft-cli" \
     "photocraft ${PHOTOCRAFT_VERSION} photocraft bin/photocraft-cli" \

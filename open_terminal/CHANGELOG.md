@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.4.6 (2026-12-26)
+
+- SolidCraft-Kommandozeile (craft_apps) 0.68.0 → 0.73.0
+
 ## 0.19.4.5 (2026-12-25)
 
 - LightCraft-Kommandozeile (craft_apps) 0.23.0 → 0.24.0

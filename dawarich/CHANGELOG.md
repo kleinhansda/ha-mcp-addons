@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.26.4 (2026-12-26)
+
+- Dawarich 1.26.1 → 1.26.4, [Release-Notes](https://github.com/Freika/dawarich/releases/tag/1.26.4)
+- Vor dem Update ein Backup anlegen lassen: Datenbank-Migrationen lassen sich nicht rückgängig machen
+
 ## 1.26.1 (2026-12-22)
 
 - Dawarich 1.26.0 → 1.26.1, [Release-Notes](https://github.com/Freika/dawarich/releases/tag/1.26.1)
