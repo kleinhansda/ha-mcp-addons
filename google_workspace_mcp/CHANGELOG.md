@@ -4,6 +4,16 @@ Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch e
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist. workspace-mcp und seine
 Abhängigkeiten sind in `requirements.txt` fest eingetragen und werden von Hand aktualisiert.
 
+## 1.0.10 (2026-12-27)
+
+- **Der Download-Ordner wird nicht mehr aufgeräumt.** workspace-mcp löschte vor jedem Download alle
+  Dateien direkt in `download_dir`, die älter als eine Stunde waren, auch solche, die nicht von ihm
+  stammten. Jetzt bleibt alles liegen; Aufräumen ist Handarbeit.
+- **Heruntergeladene Dateien sind im Terminal lesbar.** workspace-mcp legte Anhänge und Drive-Dateien so
+  an, dass geerbte Ordnerrechte (ACL) nicht wirkten; Open Terminal bekam „Permission denied“. Neue
+  Downloads übernehmen jetzt die Rechte des Zielordners, für alle anderen bleiben sie gesperrt. Schon
+  vorhandene Dateien gibt ein Neustart von Open Terminal frei, wenn der Ordner dort beschreibbar ist.
+
 ## 1.0.9 (2026-12-23)
 
 - mcp-auth-proxy 2.11.3 → 2.11.5
