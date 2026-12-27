@@ -20,6 +20,7 @@ LABEL \
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 COPY requirements.txt /opt/requirements.txt
+COPY patches /opt/patches
 
 RUN set -eu; \
   apt-get update; \
@@ -32,6 +33,7 @@ RUN set -eu; \
   python3 -m venv /opt/venv; \
   /opt/venv/bin/pip install --no-cache-dir --require-hashes --no-deps --only-binary=:all: -r /opt/requirements.txt; \
   /opt/venv/bin/pip check; \
+  /opt/venv/bin/python /opt/patches/download_rechte.py "$(/opt/venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"; \
   echo "workspace-mcp $(/opt/venv/bin/pip show workspace-mcp | sed -n 's/^Version: //p')" >> /usr/local/share/mcp-versions; \
   echo "fastmcp $(/opt/venv/bin/pip show fastmcp | sed -n 's/^Version: //p')" >> /usr/local/share/mcp-versions; \
   curl -fsSL -o /usr/local/bin/mcp-auth-proxy \
