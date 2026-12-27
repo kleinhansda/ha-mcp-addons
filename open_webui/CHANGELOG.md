@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.14.3.2 (2026-12-27)
+
+- SearXNG (Web-Suche) auf Stand 2026-12-26 (vorher 2026-12-19), [Änderungen](https://github.com/searxng/searxng/compare/d32e8c0b9d34...34c191342322)
+
 ## 0.14.3.1 (2026-12-21)
 
 - Anbieterfehler mitten in einer Antwort (Fehler im Stream, HTTP 429/5xx, Verbindungsfehler)
