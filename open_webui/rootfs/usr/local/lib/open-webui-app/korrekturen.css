@@ -1,0 +1,12 @@
+/* Korrekturen an der Oberfläche von Open WebUI, immer aktiv (vor Design und custom.css eingebunden). */
+
+/* Bildvorschau im Chat: Auf dem Touchscreen verschob jeder Wisch über ein Bild das Bild statt den Chat.
+   Gesten gehen dort an die Seite; vergrößern über „Öffnen“ in der Kopfzeile. Maus: unverändert. */
+@media (pointer: coarse) {
+  .resize-y.overflow-hidden > div:has(img[draggable='false'], .svg-preview) {
+    pointer-events: none;
+  }
+  .resize-y.overflow-hidden > div:has(img[draggable='false'], .svg-preview) > .absolute.bottom-3 {
+    display: none;
+  }
+}
