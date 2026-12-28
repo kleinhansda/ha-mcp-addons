@@ -1,8 +1,8 @@
 """
 title: Unraid
 author: David
-version: 0.4.0
-description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs; dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
+version: 0.5.0
+description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs; dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil). Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
 requirements: asyncssh
 """
 
@@ -36,6 +36,15 @@ HOST_BEFEHLE = {
 # „warten“ nicht fertig, läuft er weiter und das Modell bekommt die Job-ID statt zu blockieren.
 JOB_ORDNER = "/tmp/owui-jobs"
 JOB_RE = re.compile(r"^[0-9]{10}-[0-9a-f]{8}$")
+# Zustand von Unraid (schreibt emhttpd) und die Befehle, die auch die Weboberfläche benutzt
+VAR_INI = "/var/local/emhttp/var.ini"
+DISKS_INI = "/var/local/emhttp/disks.ini"
+DOCKER_CFG = "/boot/config/docker.cfg"
+SYSLOG = "/var/log/syslog"
+EMCMD = "/usr/local/sbin/emcmd"
+RC_DOCKER = "/etc/rc.d/rc.docker"
+DOCKER_PAUSE = 3  # Sekunden zwischen den Prüfungen nach dem Array-Start
+DIENST_AKTIONEN = ("array_start", "array_stop", "docker_start", "docker_restart", "docker_stop")
 PFAD_RE = re.compile(r"^/[A-Za-z0-9_./ @+=:-]{0,300}$")
 
 # ---------------------------------------------------------------- Schwärzen
@@ -119,6 +128,42 @@ OCC_GESPERRT = ("user:resetpassword", "user:delete", "user:add", "app:remove", "
                 "maintenance:data-fingerprint", "config:import", "user:auth-tokens", "ldap:")
 
 
+def _ini(text: str) -> dict:
+    """var.ini/disks.ini lesen: {"": {…}, "disk1": {…}}"""
+    out, ab = {"": {}}, ""
+    for z in text.splitlines():
+        z = z.strip()
+        if z.startswith("[") and z.endswith("]"):
+            ab = z[1:-1].strip('"')
+            out[ab] = {}
+        elif "=" in z and not z.startswith((";", "#")):
+            k, _, w = z.partition("=")
+            out[ab][k.strip()] = w.strip().strip('"')
+    return out
+
+
+def _startbedenken(var: dict, disks: dict) -> list:
+    """Was gegen einen einfachen Array-Start spricht. Leer = Unraid zeigt „Configuration valid“ ohne Rückfrage."""
+    out = []
+    if var.get("configValid", "yes") != "yes":
+        out.append(f"Lizenz/Konfiguration: configValid={var.get('configValid')}")
+    if var.get("mdState") not in ("STOPPED", "STARTED"):
+        out.append(f"Array-Konfiguration: {var.get('mdState') or 'unbekannt'}")
+    aktion = (var.get("mdResyncAction") or "").split(" ")[0]
+    if aktion not in ("", "check"):
+        out.append(f"der Start würde „{var.get('mdResyncAction')}“ auslösen (recon = Wiederherstellung, clear = Löschen neuer Platten)")
+    for name, d in disks.items():
+        if not name:
+            continue
+        st = d.get("status", "")
+        # parity2 ist oft nicht belegt; das meldet Unraid als DISK_NP_DSBL
+        if st not in ("", "DISK_OK", "DISK_NP") and not (st == "DISK_NP_DSBL" and name == "parity2"):
+            out.append(f"{name}: {st}")
+        if d.get("state", "").upper().startswith("ERROR:"):
+            out.append(f"{name}: {d['state']}")
+    return out
+
+
 class Tools:
     class Valves(BaseModel):
         host: str = Field(default="192.168.10.40", description="Adresse des Unraid-Servers")
@@ -130,6 +175,7 @@ class Tools:
         stacks_ordner: str = Field(default="/boot/config/plugins/compose.manager/projects", description="Ordner der Stacks (Compose Manager): je Stack ein Unterordner mit docker-compose.yml")
         erlaubte_aktionen: str = Field(default="ps,logs,config,pull,up,restart,start,stop,down", description="Kommagetrennt, was unraid_stack_aktion darf")
         schreiben_erlaubt: bool = Field(default=True, description="Stacks anlegen und ändern")
+        dienst_aktionen: str = Field(default="array_start,docker_start,docker_restart", description="Kommagetrennt, was unraid_array und unraid_docker_dienst dürfen: array_start, array_stop, docker_start, docker_restart, docker_stop")
         max_zeichen: int = Field(default=12000, description="Ausgabe an das Modell kürzen")
         timeout: int = Field(default=300, description="Sekunden je SSH-Aufruf (Obergrenze, auch für das Warten auf Jobs)")
         warten: int = Field(default=45, description="So viele Sekunden auf einen Befehl warten; danach läuft er als Hintergrund-Job weiter und die Antwort nennt die Job-ID")
@@ -146,7 +192,7 @@ class Tools:
         import asyncssh
         v = self.valves
         if not v.privater_schluessel.strip():
-            raise ValueError("Kein privater Schlüssel im Ventil privater_schluessel. David muss ihn eintragen.")
+            raise ValueError("Kein privater Schlüssel im Ventil privater_schluessel. Der Nutzer muss ihn eintragen.")
         schluessel = asyncssh.import_private_key(v.privater_schluessel.strip())
         try:
             conn = await asyncio.wait_for(asyncssh.connect(
@@ -160,7 +206,7 @@ class Tools:
         if not soll or soll != fp:
             conn.close()
             if not soll:
-                raise ValueError(f"Host-Fingerprint nicht eingetragen. Der Server meldet {fp}. David vergleicht ihn auf "
+                raise ValueError(f"Host-Fingerprint nicht eingetragen. Der Server meldet {fp}. Der Nutzer vergleicht ihn auf "
                                  "Unraid (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub) und trägt ihn ins Ventil host_fingerprint ein.")
             raise ValueError(f"Host-Fingerprint stimmt nicht: erwartet {soll}, Server meldet {fp}. Verbindung abgebrochen.")
         return conn
@@ -621,6 +667,220 @@ class Tools:
         if __event_emitter__:
             await __event_emitter__({"type": "status", "data": {"description": "Unraid exec: fertig", "done": True}})
         return "\n\n".join(teile)
+
+    async def _zustand(self, conn) -> tuple[dict, dict]:
+        rc, a = await self._sh(conn, f"cat {VAR_INI}")
+        if rc:
+            raise ValueError(f"{VAR_INI} nicht lesbar, Unraid-Dienst emhttpd läuft vermutlich nicht.")
+        _, b = await self._sh(conn, f"cat {DISKS_INI} 2>/dev/null")
+        return _ini(a)[""], _ini(b)
+
+    async def _warte_array(self, conn, ziel: str) -> tuple[dict, dict]:
+        """Bis zum Ventil warten auf fsState = ziel warten; bricht ab, wenn der Vorgang ohne Erfolg endet."""
+        ende = time.monotonic() + max(1, min(int(self.valves.warten), int(self.valves.timeout) - 5))
+        gesehen = False
+        while True:
+            var, disks = await self._zustand(conn)
+            st = var.get("fsState", "")
+            gesehen = gesehen or st in ("Starting", "Stopping")
+            if st == ziel or (gesehen and st in ("Started", "Stopped")) or time.monotonic() > ende:
+                return var, disks
+            await asyncio.sleep(1)
+
+    async def _docker_laeuft(self, conn) -> bool:
+        rc, _ = await self._sh(conn, "timeout 15 docker info >/dev/null 2>&1")
+        return rc == 0
+
+    async def _protokoll(self, conn, zeilen: int, suche: str = "") -> str:
+        filt = f" | grep -iF -- {shlex.quote(suche)}" if suche else ""
+        _, aus = await self._sh(conn, f"cat {SYSLOG}.1 {SYSLOG} 2>/dev/null{filt} | tail -n {zeilen}")
+        return aus.strip()
+
+    def _darf(self, aktion: str) -> Optional[str]:
+        erlaubt = {a.strip() for a in self.valves.dienst_aktionen.split(",") if a.strip()}
+        if aktion in erlaubt and aktion in DIENST_AKTIONEN:
+            return None
+        return (f"Fehler: {aktion} ist nicht freigegeben (Ventil dienst_aktionen, erlaubt: {', '.join(sorted(erlaubt)) or 'nichts'}). "
+                "Nicht auf anderem Weg versuchen; der Nutzer kann es freigeben oder selbst in der Unraid-Oberfläche tun.")
+
+    async def unraid_server_status(self, __event_emitter__=None) -> str:
+        """
+        Zustand des Unraid-Servers: Array (gestartet, gestoppt), ob ein Start gefahrlos möglich ist, Paritätscheck,
+        Platten und Pools mit Fehlern und Temperatur, automatischer Start, Docker-Dienst, Laufzeit. Zuerst aufrufen,
+        wenn Docker oder /mnt/user nicht erreichbar ist.
+        :return: Zustand als Text
+        """
+        try:
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+        async with conn:
+            try:
+                var, disks = await self._zustand(conn)
+            except ValueError as e:
+                return f"Fehler: {e}"
+            docker = await self._docker_laeuft(conn)
+            _, cfg = await self._sh(conn, f"cat {DOCKER_CFG} 2>/dev/null")
+            _, lauf = await self._sh(conn, "uptime -p 2>/dev/null || uptime")
+        z = [f"Server {var.get('NAME', '?')}, Unraid {var.get('version', '?')}, {lauf.strip()}",
+             f"Array: {var.get('fsState', '?')} (Konfiguration {var.get('mdState', '?')}); automatischer Start beim Hochfahren: "
+             + ("an" if var.get("startArray") == "yes" else "aus")]
+        if var.get("fsState") == "Stopped":
+            bed = _startbedenken(var, disks)
+            z.append("Start: " + ("NICHT gefahrlos, bitte in der Unraid-Oberfläche entscheiden: " + "; ".join(bed) if bed
+                                  else "möglich mit unraid_array(\"start\")"))
+            if var.get("sbClean", "yes") != "yes":
+                z.append("Zuletzt nicht sauber heruntergefahren: Der Start löst einen Paritätscheck aus.")
+        try:
+            pos, ges, laeuft = (int(float(var.get(k) or 0)) for k in ("mdResyncPos", "mdResyncSize", "mdResync"))
+        except ValueError:
+            pos = ges = laeuft = 0
+        if pos:
+            z.append(f"Vorgang: {var.get('mdResyncAction') or '?'} bei {pos * 100 // ges if ges else '?'} %" + ("" if laeuft else " (pausiert)"))
+        an = _ini(cfg)[""].get("DOCKER_ENABLED", "?")
+        z.append(f"Docker: {'läuft' if docker else 'läuft nicht'}; in den Einstellungen {'aktiviert' if an == 'yes' else 'abgeschaltet' if an == 'no' else 'unbekannt'}")
+        z.append("Platten:")
+        for name, d in disks.items():
+            if name and d.get("status") not in ("DISK_NP", "DISK_NP_DSBL"):
+                t = d.get("temp", "*")
+                z.append(f"- {name}: {d.get('status', '?')}, Fehler {d.get('numErrors', '?')}, "
+                         + ("schläft" if t in ("*", "") else f"{t} °C") + (f", {d['fsStatus']}" if d.get("fsStatus") else ""))
+        return self._kurz("\n".join(z))
+
+    async def unraid_syslog(self, zeilen: int = 100, suche: str = "", __event_emitter__=None) -> str:
+        """
+        Liest das Systemprotokoll von Unraid, z. B. warum das Array gestoppt ist oder Docker nicht startet. Beginnt nach
+        einem Neustart des Servers neu. Von Passwörtern und Tokens bereinigt.
+        :param zeilen: so viele Zeilen vom Ende, höchstens 400
+        :param suche: optional nur Zeilen mit diesem Text (Groß-/Kleinschreibung egal), z. B. emhttpd, docker, error
+        :return: Protokollzeilen
+        """
+        try:
+            n = max(1, min(int(zeilen), 400))
+        except (TypeError, ValueError):
+            return "Fehler: zeilen muss eine Zahl sein."
+        if len(suche or "") > 100 or re.search(r"[\r\n\0]", suche or ""):
+            return "Fehler: suche höchstens 100 Zeichen, ohne Zeilenumbruch."
+        try:
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+        async with conn:
+            aus = await self._protokoll(conn, n, (suche or "").strip())
+        return self._kurz(aus) if aus else "Keine passenden Zeilen."
+
+    async def unraid_array(self, aktion: str, __event_emitter__=None) -> str:
+        """
+        Startet oder stoppt das Unraid-Array. Start nur, wenn keine Platte fehlt, ersetzt oder neu ist; Docker startet
+        danach von selbst mit, wenn es aktiviert ist. Stoppen beendet alle Container und Freigaben: nur, wenn der
+        Nutzer genau das verlangt hat. Beides vorher vom Nutzer bestätigen lassen, wenn er es nicht schon verlangt hat.
+        :param aktion: start oder stop
+        :return: Ergebnis mit neuem Zustand oder Fehler mit Grund
+        """
+        aktion = (aktion or "").strip().lower()
+        if aktion not in ("start", "stop"):
+            return "Fehler: aktion ist start oder stop."
+        if f := self._darf(f"array_{aktion}"):
+            return f
+        ziel = "Started" if aktion == "start" else "Stopped"
+        try:
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": f"Unraid: Array {aktion}", "done": False}})
+        try:
+            async with conn:
+                var, disks = await self._zustand(conn)
+                st = var.get("fsState", "")
+                if st == ziel:
+                    return f"Nichts zu tun: Array ist schon {'gestartet' if aktion == 'start' else 'gestoppt'}."
+                if st not in ("Started", "Stopped"):
+                    return f"Fehler: Array ist gerade im Zustand {st or 'unbekannt'}. Später mit unraid_server_status nachsehen."
+                hinweis = ""
+                if aktion == "start":
+                    if bed := _startbedenken(var, disks):
+                        return ("Fehler: Nicht gestartet, weil der Start Daten verändern könnte: " + "; ".join(bed)
+                                + ". Das entscheidet der Nutzer in der Unraid-Oberfläche (Main).")
+                    if var.get("sbClean", "yes") != "yes":
+                        hinweis = " Zuletzt nicht sauber heruntergefahren, deshalb läuft jetzt ein Paritätscheck."
+                else:
+                    try:
+                        vorgang = float(var.get("mdResyncPos") or 0) > 0
+                    except ValueError:
+                        vorgang = True
+                    if vorgang:
+                        return f"Fehler: Nicht gestoppt, es läuft „{var.get('mdResyncAction') or 'ein Vorgang'}“. Erst in der Unraid-Oberfläche beenden."
+                rc, aus = await self._job(conn, f"{EMCMD} cmd{'Start=Start' if aktion == 'start' else 'Stop=Stop'} 2>&1", f"array {aktion}")
+                if rc:
+                    return f"Fehler: Unraid hat den Befehl abgelehnt (exit {rc}).\n" + self._kurz(aus or "(keine Ausgabe)")
+                var, disks = await self._warte_array(conn, ziel)
+                st = var.get("fsState", "")
+                if st != ziel:
+                    if st in ("Starting", "Stopping"):
+                        return f"Array {aktion} läuft noch ({st}). Nicht erneut auslösen; später mit unraid_server_status nachsehen."
+                    return (f"Fehler: Array ist weiter im Zustand {st}. Mögliche Gründe: verschlüsselte Platten ohne Schlüssel, "
+                            "belegte Laufwerke. Protokoll:\n" + self._kurz(await self._protokoll(conn, 30, "emhttpd")))
+                if aktion == "stop":
+                    return "Array gestoppt. Container und Freigaben sind aus."
+                nicht = [f"{n}: {d['fsStatus']}" for n, d in disks.items() if n and d.get("fsStatus", "").startswith("Unmountable")]
+                docker = False
+                for _ in range(10):
+                    if docker := await self._docker_laeuft(conn):
+                        break
+                    await asyncio.sleep(DOCKER_PAUSE)
+                return ("Array gestartet." + hinweis + (" ACHTUNG, nicht einbindbar: " + "; ".join(nicht) + ". Nicht formatieren, Nutzer informieren." if nicht else "")
+                        + (" Docker läuft." if docker else " Docker läuft noch nicht: gleich unraid_server_status prüfen."))
+        except ValueError as e:
+            return f"Fehler: {e}"
+        except asyncio.TimeoutError:
+            return f"Fehler: dauerte länger als {self.valves.timeout} s. Mit unraid_server_status nachsehen, nicht erneut auslösen."
+        finally:
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": f"Unraid: Array {aktion}", "done": True}})
+
+    async def unraid_docker_dienst(self, aktion: str, __event_emitter__=None) -> str:
+        """
+        Startet, stoppt oder startet den Docker-Dienst von Unraid neu (nicht einzelne Container: dafür
+        unraid_stack_aktion). restart und stop unterbrechen ALLE Container: nur nach Bestätigung des Nutzers.
+        :param aktion: start, restart oder stop
+        :return: Ergebnis oder Fehler mit Grund
+        """
+        aktion = (aktion or "").strip().lower()
+        if aktion not in ("start", "restart", "stop"):
+            return "Fehler: aktion ist start, restart oder stop."
+        if f := self._darf(f"docker_{aktion}"):
+            return f
+        try:
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+        try:
+            async with conn:
+                var, _ = await self._zustand(conn)
+                laeuft = await self._docker_laeuft(conn)
+                if aktion != "stop":
+                    if var.get("fsState") != "Started":
+                        return f"Fehler: Docker braucht das Array, das ist im Zustand {var.get('fsState') or 'unbekannt'}. Zuerst unraid_array(\"start\")."
+                    _, cfg = await self._sh(conn, f"cat {DOCKER_CFG} 2>/dev/null")
+                    if _ini(cfg)[""].get("DOCKER_ENABLED") == "no":
+                        return "Fehler: Docker ist in Unraid abgeschaltet (Einstellungen → Docker). Das ändert der Nutzer dort."
+                if (aktion == "start") == laeuft and aktion != "restart":
+                    return f"Nichts zu tun: Docker {'läuft schon' if laeuft else 'ist schon gestoppt'}."
+                rc, aus = await self._job(conn, f"{RC_DOCKER} {aktion} 2>&1", f"docker-dienst {aktion}")
+                if rc is None:
+                    return self._kurz(aus)
+                laeuft = await self._docker_laeuft(conn)
+        except ValueError as e:
+            return f"Fehler: {e}"
+        except asyncio.TimeoutError:
+            return f"Fehler: dauerte länger als {self.valves.timeout} s. Mit unraid_server_status nachsehen."
+        if laeuft != (aktion != "stop"):
+            return (f"Fehler: Docker {'läuft noch' if laeuft else 'läuft nicht'} (exit {rc}).\n" + self._kurz(aus or "(keine Ausgabe)")
+                    + "\nMeldet Unraid „No image mounted“, hilft Docker in den Einstellungen aus- und wieder einschalten (Nutzer).")
+        return {"start": "Docker läuft. Container mit Autostart kommen in den nächsten Minuten hoch.",
+                "restart": "Docker neu gestartet. Container mit Autostart kommen in den nächsten Minuten hoch.",
+                "stop": "Docker gestoppt, alle Container sind aus."}[aktion]
 
     async def unraid_job_status(self, job: str = "", __event_emitter__=None) -> str:
         """

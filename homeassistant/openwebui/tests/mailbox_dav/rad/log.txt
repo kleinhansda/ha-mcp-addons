@@ -1,0 +1,312 @@
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Logging level set to: 'INFO'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Logging of backtrace is disabled in this loglevel
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Logging level set to: 'INFO'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Loaded default config
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Loaded config file '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/config'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Starting Radicale (python=3.13.18 radicale=3.9.4 vobject=0.9.13 passlib=1.9.6 defusedxml=0.7.1 hypercorn=n/a cheroot=n/a requests=n/a bcrypt=n/a argon2-cffi=n/a pika=n/a ldap=n/a ldap3=n/a pam=n/a) as user=root(0) groups=root(0) on Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39
+[2026-12-26 11:38:51 +0000] [23533] [WARNING] The built-in server is meant for local testing, not for production: set [server] type = cheroot or hypercorn, or run Radicale behind a WSGI server
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth type is 'radicale.auth.htpasswd'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.strip_domain: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.lc_username: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.uc_username: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.urldecode_username: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.failed_auth_delay_min: 0.500 seconds
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.failed_auth_delay_max: 3.000 seconds
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.failed_auth_delay_learn_from_outliers: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.cache_logins: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.concurrency_limit_enabled: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth htpasswd file: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/users'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth htpasswd file encoding: 'utf-8'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth htpasswd cache: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth htpasswd encryption is 'radicale.auth.htpasswd_encryption.plain'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Read content of htpasswd file start: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/users'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Read content of htpasswd file done: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/users' (entries: 1, duplicates: 0, errors: 0)
+[2026-12-26 11:38:51 +0000] [23533] [INFO] No user groups lookup method is selected
+[2026-12-26 11:38:51 +0000] [23533] [INFO] group type is 'radicale.group.none'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] storage type is 'radicale.storage.multifilesystem'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage folder umask (from system): '0022'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location permissions: path='/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll' owner=root(0) group=root(0) mode=40755
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll/collection-root'
+[2026-12-26 11:38:51 +0000] [23533] [WARNING] Storage location subfolder: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll/collection-root' does not exist, creating now
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder permissions: path='/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll/collection-root' owner=root(0) group=root(0) mode=40755
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder softlink support: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder is collision free: True (case-sensitive=True no-short-filename=True)
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder supports unicode: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder supports trailing whitespace: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder supports problematic chars: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache subfolder usage for 'item': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache subfolder usage for 'history': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache subfolder usage for 'sync-token': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache use mtime and size for 'item': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage fsync after write: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage item mtime resolution test result: 1 ns
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache using mtime and size for 'item' may be an option in case of performance issues
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Group collections folder: 'GROUPS'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] rights type is 'radicale.rights.owner_only'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] web type is 'radicale.web.internal'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing type is 'radicale.sharing.none'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] rights type is 'radicale.rights.owner_only'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] storage type is 'radicale.storage.multifilesystem'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage folder umask (from system): '0022'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location permissions: path='/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll' owner=root(0) group=root(0) mode=40755
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder: '/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll/collection-root'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder permissions: path='/home/claude/ha-mcp-addons/homeassistant/openwebui/tests/mailbox_dav/rad/coll/collection-root' owner=root(0) group=root(0) mode=40755
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder softlink support: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder is collision free: True (case-sensitive=True no-short-filename=True)
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder supports unicode: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder supports trailing whitespace: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage location subfolder supports problematic chars: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache subfolder usage for 'item': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache subfolder usage for 'history': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache subfolder usage for 'sync-token': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache use mtime and size for 'item': False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage fsync after write: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage item mtime resolution test result: 1 ns
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Storage cache using mtime and size for 'item' may be an option in case of performance issues
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Group collections folder: 'GROUPS'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] No user groups lookup method is selected
+[2026-12-26 11:38:51 +0000] [23533] [INFO] group type is 'radicale.group.none'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.collection_by_map  : False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.collection_by_token: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.permit_create_token: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.permit_create_map  : false
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.default_permissions_create_token: 'rp'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.default_permissions_create_map  : 'r'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.permit_properties_overlay: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.enforce_properties_overlay: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.conversion_bday_summary_template: '[{n:f} {n:g}|{fn}|{nickname}] ({year}) (BDAY)'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.conversion_bday_description_template: 'BDAY={year}-{month}-{day}'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.conversion_bday_alarm_trigger_template: ''
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.conversion_bday_categories: 'Birthday'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.conversion_bday_age_max: 99
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing.database_type: none
+[2026-12-26 11:38:51 +0000] [23533] [INFO] sharing disabled as no feature is enabled
+[2026-12-26 11:38:51 +0000] [23533] [INFO] hook type is 'radicale.hook.none'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] delay_on_error set to: 1.000 seconds
+[2026-12-26 11:38:51 +0000] [23533] [INFO] max_content_length set to: 100000000 bytes (95.4 Mbytes)
+[2026-12-26 11:38:51 +0000] [23533] [INFO] max_resource_size set to: 10000000 bytes (9.5 Mbytes)
+[2026-12-26 11:38:51 +0000] [23533] [INFO] max_vevent_rrule_occurrence set to: 10000
+[2026-12-26 11:38:51 +0000] [23533] [INFO] log bad put request content: False
+[2026-12-26 11:38:51 +0000] [23533] [NOTICE] log request  header  on notice condition: {}
+[2026-12-26 11:38:51 +0000] [23533] [NOTICE] log request  content on notice condition: {}
+[2026-12-26 11:38:51 +0000] [23533] [NOTICE] log response header  on notice condition: {}
+[2026-12-26 11:38:51 +0000] [23533] [NOTICE] log response content on notice condition: {}
+[2026-12-26 11:38:51 +0000] [23533] [INFO] auth.delay: 1.000000 seconds
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Default script name to strip from URI if called by reverse proxy is taken from HTTP_X_SCRIPT_NAME or SCRIPT_NAME
+[2026-12-26 11:38:51 +0000] [23533] [INFO] permit delete of collection: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] permit overwrite of collection: True
+[2026-12-26 11:38:51 +0000] [23533] [INFO] strict preconditions check: False
+[2026-12-26 11:38:51 +0000] [23533] [INFO] validate user value: 'minimal'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] validate path value: 'minimal'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] profiling: 'none'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Listening on '127.0.0.1:5232'
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Maximum parallel connections: 8
+[2026-12-26 11:38:51 +0000] [23533] [INFO] Radicale server ready
+[2026-12-26 11:38:53 +0000] [23533/Thread-1 (process_request_thread)] [INFO] PROPFIND request for '/' with depth '0' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-1 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-1 (process_request_thread)] [INFO] PROPFIND response status for '/' with depth '0' in 0.002 seconds plain 840 bytes: 207 Multi-Status
+[2026-12-26 11:38:53 +0000] [23533/Thread-2 (process_request_thread)] [INFO] MKCOL request for '/anna@example.org/privat/' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-2 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-2 (process_request_thread)] [INFO] MKCOL request '/anna@example.org/privat/' (type:VCALENDAR): successful
+[2026-12-26 11:38:53 +0000] [23533/Thread-2 (process_request_thread)] [NOTICE] MKCOL response status for '/anna@example.org/privat/' in 0.002 seconds: 201 Created
+[2026-12-26 11:38:53 +0000] [23533/Thread-3 (process_request_thread)] [INFO] MKCOL request for '/anna@example.org/wg/' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-3 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-3 (process_request_thread)] [INFO] MKCOL request '/anna@example.org/wg/' (type:VCALENDAR): successful
+[2026-12-26 11:38:53 +0000] [23533/Thread-3 (process_request_thread)] [NOTICE] MKCOL response status for '/anna@example.org/wg/' in 0.002 seconds: 201 Created
+[2026-12-26 11:38:53 +0000] [23533/Thread-4 (process_request_thread)] [INFO] MKCOL request for '/anna@example.org/aufgaben/' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-4 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-4 (process_request_thread)] [INFO] MKCOL request '/anna@example.org/aufgaben/' (type:VCALENDAR): successful
+[2026-12-26 11:38:53 +0000] [23533/Thread-4 (process_request_thread)] [NOTICE] MKCOL response status for '/anna@example.org/aufgaben/' in 0.002 seconds: 201 Created
+[2026-12-26 11:38:53 +0000] [23533/Thread-5 (process_request_thread)] [INFO] MKCOL request for '/anna@example.org/kontakte/' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-5 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-5 (process_request_thread)] [INFO] MKCOL request '/anna@example.org/kontakte/' (type:VADDRESSBOOK): successful
+[2026-12-26 11:38:53 +0000] [23533/Thread-5 (process_request_thread)] [NOTICE] MKCOL response status for '/anna@example.org/kontakte/' in 0.002 seconds: 201 Created
+[2026-12-26 11:38:53 +0000] [23533/Thread-6 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/serie1.ics' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-6 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-6 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/serie1.ics' in 0.019 seconds: 201 Created
+[2026-12-26 11:38:53 +0000] [23533/Thread-7 (process_request_thread)] [INFO] PUT request for '/anna@example.org/wg/ganz1.ics' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-7 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-7 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/wg/ganz1.ics' in 0.004 seconds: 201 Created
+[2026-12-26 11:38:53 +0000] [23533/Thread-8 (process_request_thread)] [INFO] PUT request for '/anna@example.org/kontakte/k1.vcf' received from 127.0.0.1 using 'curl/8.5.0' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-8 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:53 +0000] [23533/Thread-8 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/kontakte/k1.vcf' in 0.004 seconds: 201 Created
+[2026-12-26 11:38:53 +0000] [23533/Thread-9 (process_request_thread)] [INFO] PROPFIND request for '/' with depth '0' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:53 +0000] [23533/Thread-9 (process_request_thread)] [WARNING] Login verification failed for user: 'anna@example.org' (htpasswd/plain/PLAIN)
+[2026-12-26 11:38:54 +0000] [23533/Thread-9 (process_request_thread)] [WARNING] Failed login attempt from 127.0.0.1: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-9 (process_request_thread)] [NOTICE] PROPFIND response status for '/' with depth '0' in 1.771 seconds gzip 62 bytes: 401 Unauthorized
+[2026-12-26 11:38:55 +0000] [23533/Thread-10 (process_request_thread)] [INFO] PROPFIND request for '/' with depth '0' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-10 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-10 (process_request_thread)] [INFO] PROPFIND response status for '/' with depth '0' in 0.001 seconds gzip 190 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-11 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '0' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-11 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-11 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '0' in 0.001 seconds gzip 240 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-12 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-12 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-12 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '1' in 0.001 seconds gzip 424 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-13 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-13 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-13 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '1' in 0.001 seconds gzip 424 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-14 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-14 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-14 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.015 seconds gzip 489 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-15 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-15 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-15 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.002 seconds gzip 437 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-16 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-16 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-16 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.013 seconds gzip 489 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-17 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-17 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-17 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.002 seconds gzip 437 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-18 (process_request_thread)] [INFO] PUT request for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-18 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-18 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' in 0.004 seconds: 201 Created
+[2026-12-26 11:38:55 +0000] [23533/Thread-19 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-19 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-19 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.012 seconds gzip 87 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-20 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-20 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-20 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.003 seconds gzip 502 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-21 (process_request_thread)] [INFO] GET request for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-21 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-21 (process_request_thread)] [INFO] GET response status for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' in 0.001 seconds gzip 259 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-22 (process_request_thread)] [INFO] PUT request for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-22 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-22 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' in 0.003 seconds: 204 No Content
+[2026-12-26 11:38:55 +0000] [23533/Thread-23 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-23 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-23 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.012 seconds gzip 87 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-24 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-24 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-24 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.003 seconds gzip 530 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-25 (process_request_thread)] [INFO] GET request for '/anna@example.org/privat/serie1.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-25 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-25 (process_request_thread)] [INFO] GET response status for '/anna@example.org/privat/serie1.ics' in 0.001 seconds gzip 395 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-26 (process_request_thread)] [INFO] GET request for '/anna@example.org/privat/serie1.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-26 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-26 (process_request_thread)] [INFO] GET response status for '/anna@example.org/privat/serie1.ics' in 0.001 seconds gzip 395 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-27 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/serie1.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-27 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-27 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/serie1.ics' in 0.014 seconds: 204 No Content
+[2026-12-26 11:38:55 +0000] [23533/Thread-28 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-28 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-28 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.014 seconds gzip 516 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-29 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/0006dbcb-a2b6-4056-bbed-674bb592a069.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-29 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-29 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/0006dbcb-a2b6-4056-bbed-674bb592a069.ics' in 0.004 seconds: 201 Created
+[2026-12-26 11:38:55 +0000] [23533/Thread-30 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/e8dc4ef1-0ae4-423f-8940-f23025cd114b.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-30 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-30 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/e8dc4ef1-0ae4-423f-8940-f23025cd114b.ics' in 0.003 seconds: 201 Created
+[2026-12-26 11:38:55 +0000] [23533/Thread-31 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-31 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-31 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.015 seconds gzip 537 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-32 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-32 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-32 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.002 seconds gzip 87 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-33 (process_request_thread)] [INFO] GET request for '/anna@example.org/privat/e8dc4ef1-0ae4-423f-8940-f23025cd114b.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-33 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-33 (process_request_thread)] [INFO] GET response status for '/anna@example.org/privat/e8dc4ef1-0ae4-423f-8940-f23025cd114b.ics' in 0.001 seconds gzip 287 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-34 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/e8dc4ef1-0ae4-423f-8940-f23025cd114b.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-34 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-34 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/e8dc4ef1-0ae4-423f-8940-f23025cd114b.ics' in 0.004 seconds: 204 No Content
+[2026-12-26 11:38:55 +0000] [23533/Thread-35 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-35 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-35 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.015 seconds gzip 559 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-36 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-36 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-36 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.002 seconds gzip 87 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-37 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-37 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-37 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' in 0.004 seconds: 201 Created
+[2026-12-26 11:38:55 +0000] [23533/Thread-38 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-38 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-38 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.017 seconds gzip 703 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-39 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-39 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-39 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.003 seconds gzip 87 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-40 (process_request_thread)] [INFO] GET request for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-40 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-40 (process_request_thread)] [INFO] GET response status for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' in 0.001 seconds gzip 305 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-41 (process_request_thread)] [INFO] GET request for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-41 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-41 (process_request_thread)] [INFO] GET response status for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' in 0.001 seconds gzip 305 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-42 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-42 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-42 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' in 0.003 seconds: 204 No Content
+[2026-12-26 11:38:55 +0000] [23533/Thread-43 (process_request_thread)] [INFO] GET request for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-43 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-43 (process_request_thread)] [INFO] GET response status for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' in 0.001 seconds gzip 280 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-44 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-44 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-44 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/226bf466-e2e7-4fa7-86b7-a088d8d4b51a.ics' in 0.004 seconds: 204 No Content
+[2026-12-26 11:38:55 +0000] [23533/Thread-45 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-45 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-45 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.016 seconds gzip 673 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-46 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-46 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-46 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.002 seconds gzip 87 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-47 (process_request_thread)] [INFO] GET request for '/anna@example.org/privat/serie1.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-47 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-47 (process_request_thread)] [INFO] GET response status for '/anna@example.org/privat/serie1.ics' in 0.000 seconds gzip 420 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-48 (process_request_thread)] [INFO] PUT request for '/anna@example.org/privat/serie1.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-48 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-48 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/privat/serie1.ics' in 0.014 seconds: 204 No Content
+[2026-12-26 11:38:55 +0000] [23533/Thread-49 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/privat/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-49 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-49 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/privat/' with depth '1' in 0.016 seconds gzip 522 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-50 (process_request_thread)] [INFO] GET request for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-50 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-50 (process_request_thread)] [INFO] GET response status for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' in 0.001 seconds gzip 285 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-51 (process_request_thread)] [INFO] DELETE request for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-51 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-51 (process_request_thread)] [INFO] DELETE response status for '/anna@example.org/wg/0c292fde-2911-4d66-b341-47d102c7026e.ics' in 0.002 seconds gzip 186 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-52 (process_request_thread)] [INFO] PROPFIND request for '/' with depth '0' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-52 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-52 (process_request_thread)] [INFO] PROPFIND response status for '/' with depth '0' in 0.001 seconds gzip 190 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-53 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '0' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-53 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-53 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '0' in 0.001 seconds gzip 240 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-54 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-54 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-54 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '1' in 0.001 seconds gzip 424 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-55 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-55 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-55 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '1' in 0.001 seconds gzip 424 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-56 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/wg/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-56 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-56 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/wg/' with depth '1' in 0.002 seconds gzip 437 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-57 (process_request_thread)] [INFO] PROPFIND request for '/' with depth '0' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-57 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-57 (process_request_thread)] [INFO] PROPFIND response status for '/' with depth '0' in 0.001 seconds gzip 190 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-58 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '0' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-58 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-58 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '0' in 0.001 seconds gzip 240 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-59 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-59 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-59 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '1' in 0.001 seconds gzip 424 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-60 (process_request_thread)] [INFO] PROPFIND request for '/anna@example.org/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-60 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-60 (process_request_thread)] [INFO] PROPFIND response status for '/anna@example.org/' with depth '1' in 0.002 seconds gzip 424 bytes: 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-61 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/kontakte/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-61 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-61 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/kontakte/' with depth '1' in 0.001 seconds gzip 483 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-62 (process_request_thread)] [INFO] PUT request for '/anna@example.org/kontakte/f2c131bd-a405-4dc5-9dd6-1d9736a2c94c.vcf' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-62 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-62 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/kontakte/f2c131bd-a405-4dc5-9dd6-1d9736a2c94c.vcf' in 0.003 seconds: 201 Created
+[2026-12-26 11:38:55 +0000] [23533/Thread-63 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/kontakte/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-63 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-63 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/kontakte/' with depth '1' in 0.001 seconds gzip 691 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-64 (process_request_thread)] [INFO] GET request for '/anna@example.org/kontakte/k1.vcf' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-64 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-64 (process_request_thread)] [INFO] GET response status for '/anna@example.org/kontakte/k1.vcf' in 0.001 seconds gzip 237 bytes: 200 OK
+[2026-12-26 11:38:55 +0000] [23533/Thread-65 (process_request_thread)] [INFO] PUT request for '/anna@example.org/kontakte/k1.vcf' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-65 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-65 (process_request_thread)] [INFO] PUT response status for '/anna@example.org/kontakte/k1.vcf' in 0.003 seconds: 204 No Content
+[2026-12-26 11:38:55 +0000] [23533/Thread-66 (process_request_thread)] [INFO] REPORT request for '/anna@example.org/kontakte/' with depth '1' received from 127.0.0.1 using 'Python/3.13 aiohttp/3.14.5' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-66 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-66 (process_request_thread)] [INFO] REPORT response status for '/anna@example.org/kontakte/' with depth '1' in 0.001 seconds gzip 721 bytes (getetag): 207 Multi-Status
+[2026-12-26 11:38:55 +0000] [23533/Thread-67 (process_request_thread)] [INFO] GET request for '/anna@example.org/kontakte/k1.vcf' received from 127.0.0.1 using 'Python-urllib/3.13' HTTP/1.1
+[2026-12-26 11:38:55 +0000] [23533/Thread-67 (process_request_thread)] [INFO] Successful login: 'anna@example.org' (htpasswd)
+[2026-12-26 11:38:55 +0000] [23533/Thread-67 (process_request_thread)] [INFO] GET response status for '/anna@example.org/kontakte/k1.vcf' in 0.000 seconds plain 346 bytes: 200 OK

@@ -1,0 +1,12 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Open WebUI//mailbox_dav//DE
+UID:f2c131bd-a405-4dc5-9dd6-1d9736a2c94c
+ADR;TYPE=HOME:;;Mainzer Landstr. 5;Frankfurt;;60329;
+BDAY:1990-02-03
+EMAIL;TYPE=INTERNET:anna@beispiel.de
+FN:Anna Beispiel
+N:Beispiel;Anna;;;
+REV:20261226T113855Z
+TEL;TYPE=VOICE:069 123456
+END:VCARD
