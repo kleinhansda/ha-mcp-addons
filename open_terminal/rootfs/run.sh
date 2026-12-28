@@ -173,6 +173,11 @@ else
   export OPEN_TERMINAL_ENABLE_AGENTS=false
   log "Coding-Agenten: aus"
 fi
+# Dateibrowser in Open WebUI nicht auf das Home begrenzen: Die Ergebnisse liegen unter /share, und mit der
+# Vorgabe "home" sucht Open WebUI sie als ~/<Dateiname> ("Datei konnte nicht gelesen werden", zwei Tabs).
+# Nur Anzeige: Was ein Konto lesen darf, regeln weiter Dateirechte und ot_schutz.
+export OPEN_TERMINAL_FILE_BROWSER_ROOT=filesystem
+
 export OPEN_TERMINAL_API_KEY="$key"
 unset key SUPERVISOR_TOKEN HASSIO_TOKEN
 log "Starte Open Terminal $(python3 -c 'import importlib.metadata as m; print(m.version("open-terminal"))' 2>/dev/null || echo '?') auf Port 8000"
