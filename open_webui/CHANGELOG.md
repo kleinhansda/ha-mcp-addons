@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.14.3.3 (2026-12-28)
+
+- **Bildvorschau im Chat verrutscht beim Scrollen nicht mehr.** Auf dem Touchscreen verschob ein Wisch über
+  ein Bild das Bild statt den Chat. Jetzt scrollt der Chat; zum Vergrößern die Datei über „Öffnen“ in der
+  Kopfzeile öffnen. Mit der Maus bleibt alles wie bisher.
+
 ## 0.14.3.2 (2026-12-27)
 
 - SearXNG (Web-Suche) auf Stand 2026-12-26 (vorher 2026-12-19), [Änderungen](https://github.com/searxng/searxng/compare/d32e8c0b9d34...34c191342322)

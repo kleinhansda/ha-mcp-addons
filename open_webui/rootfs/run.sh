@@ -189,6 +189,7 @@ if [ -d "$FRONTEND_STATIC" ]; then
     fi
   fi
   {
+    cat /usr/local/lib/open-webui-app/korrekturen.css; echo
     if [ "$DESIGN" != standard ]; then
       if [ -f "$DESIGNS/$DESIGN.css" ]; then cat "$DESIGNS/$DESIGN.css"; echo; else log "WARNUNG: Design $DESIGN unbekannt"; fi
     fi
