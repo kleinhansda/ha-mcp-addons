@@ -38,6 +38,7 @@ jobs:
         run: |
           python3 -m pip install -q pydantic
           python3 homeassistant/openwebui/tests/test_unraid_jobs.py
+          python3 homeassistant/openwebui/tests/test_unraid_array.py
       - name: Open-WebUI-Werkzeug Postiz (gegen nachgebaute Public API)
         run: |
           python3 -m pip install -q aiohttp pydantic

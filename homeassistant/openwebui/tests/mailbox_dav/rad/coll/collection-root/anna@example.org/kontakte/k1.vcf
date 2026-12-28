@@ -1,0 +1,14 @@
+BEGIN:VCARD
+VERSION:3.0
+UID:k1
+ADR;TYPE=HOME:;;Hauptstr. 1;Frankfurt;;60326;Deutschland
+EMAIL;TYPE=INTERNET:max@example.de
+EMAIL;TYPE=INTERNET:max@brauerei.de
+FN:Max Müller
+N:Müller;Max;;;
+NOTE:Lieferant\; Pils
+ORG:Brauerei Beispiel
+PHOTO;ENCODING=b;TYPE=JPEG:AAAABBBB
+REV:20261226T113855Z
+TEL;TYPE=CELL:+49 171 2345678
+END:VCARD
