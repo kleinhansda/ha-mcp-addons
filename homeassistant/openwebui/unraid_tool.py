@@ -1,8 +1,8 @@
 """
 title: Unraid
 author: David
-version: 0.5.1
-description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs; dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil). Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
+version: 0.6.0
+description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs; dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil), unbenutzte Images löschen. Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
 requirements: asyncssh
 """
 
@@ -45,6 +45,7 @@ EMCMD = "/usr/local/sbin/emcmd"
 RC_DOCKER = "/etc/rc.d/rc.docker"
 DOCKER_PAUSE = 3  # Sekunden zwischen den Prüfungen nach dem Array-Start
 DIENST_AKTIONEN = ("array_start", "array_stop", "docker_start", "docker_restart", "docker_stop")
+IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,200}$")
 PFAD_RE = re.compile(r"^/[A-Za-z0-9_./ @+=:-]{0,300}$")
 
 # ---------------------------------------------------------------- Schwärzen
@@ -175,6 +176,7 @@ class Tools:
         stacks_ordner: str = Field(default="/boot/config/plugins/compose.manager/projects", description="Ordner der Stacks (Compose Manager): je Stack ein Unterordner mit docker-compose.yml")
         erlaubte_aktionen: str = Field(default="ps,logs,config,pull,up,restart,start,stop,down", description="Kommagetrennt, was unraid_stack_aktion darf")
         schreiben_erlaubt: bool = Field(default=True, description="Stacks anlegen und ändern")
+        images_loeschen: bool = Field(default=True, description="unraid_image_loeschen erlauben (nur unbenutzte Images, nach Bestätigung, nie mit Zwang)")
         dienst_aktionen: str = Field(default="array_start,docker_start,docker_restart", description="Kommagetrennt, was unraid_array und unraid_docker_dienst dürfen: array_start, array_stop, docker_start, docker_restart, docker_stop")
         max_zeichen: int = Field(default=12000, description="Ausgabe an das Modell kürzen")
         timeout: int = Field(default=300, description="Sekunden je SSH-Aufruf (Obergrenze, auch für das Warten auf Jobs)")
@@ -469,7 +471,8 @@ class Tools:
         if teile and teile[0] == "docker":
             teile = teile[1:]
         if not teile or teile[0] not in DOCKER_LESEND:
-            return "Fehler: nur lesende Befehle: " + ", ".join(sorted(DOCKER_LESEND))
+            return ("Fehler: nur lesende Befehle: " + ", ".join(sorted(DOCKER_LESEND)) + ". Images löschen: unraid_image_loeschen. "
+                    "Gesperrtes nicht auf anderem Weg (z. B. ssh) versuchen, sondern dem Nutzer sagen.")
         if teile[0] in DOCKER_UNTER and (len(teile) < 2 or teile[1] not in DOCKER_UNTER[teile[0]]):
             return f"Fehler: docker {teile[0]} nur mit {', '.join(sorted(DOCKER_UNTER[teile[0]]))}."
         if teile[0] == "stats" and "--no-stream" not in teile:
@@ -840,6 +843,82 @@ class Tools:
         finally:
             if __event_emitter__:
                 await __event_emitter__({"type": "status", "data": {"description": f"Unraid: Array {aktion}", "done": True}})
+
+    async def unraid_image_loeschen(self, images: list[str], bestaetigt: bool = False, __event_emitter__=None) -> str:
+        """
+        Löscht einzelne unbenutzte Docker-Images. Zuerst ohne bestaetigt aufrufen: prüft nur und zeigt, was gelöscht würde.
+        Mit bestaetigt=true erst, wenn der Nutzer genau diese Images freigegeben hat. Abgelehnt werden Images, die ein
+        Container (auch ein gestoppter) oder ein Stack verwendet, und selbst gebaute, die sich nicht neu laden lassen.
+        :param images: Image-IDs oder Namen mit Tag, z. B. ["2c9064266ced"], höchstens 10
+        :param bestaetigt: true = wirklich löschen
+        :return: je Image Ergebnis oder Grund der Ablehnung, danach der Speicherstand
+        """
+        if not self.valves.images_loeschen:
+            return "Fehler: Löschen ist abgeschaltet (Ventil images_loeschen). Nicht auf anderem Weg versuchen."
+        if isinstance(images, str):
+            images = [images]
+        if not isinstance(images, list) or not images or len(images) > 10:
+            return "Fehler: images muss eine Liste mit 1 bis 10 Images sein."
+        images = [str(i).strip() for i in images]
+        if falsch := [i for i in images if not IMAGE_RE.match(i)]:
+            return f"Fehler: ungültige Angabe: {', '.join(falsch)[:200]}. Nichts gelöscht."
+        try:
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+        q, teile, frei = shlex.quote, [], []
+        try:
+            async with conn:
+                if not await self._docker_laeuft(conn):
+                    return "Fehler: Docker läuft nicht. Mit unraid_server_status nachsehen."
+                rc, aus = await self._sh(conn, "ids=$(docker ps -aq) || exit 1; [ -z \"$ids\" ] || docker inspect --format "
+                                               "'{{.Image}}|{{.Name}}|{{.State.Status}}' $ids")
+                if rc:
+                    return "Fehler: Container nicht prüfbar, nichts gelöscht.\n" + self._kurz(aus)
+                container = [z.split("|") for z in aus.splitlines() if z.count("|") == 2]
+                # Welche Images nennen die Stacks (auch gestoppte ohne Container)?
+                _, aus = await self._sh(conn, (
+                    f"for o in {q(self.valves.stacks_ordner.rstrip('/'))}/*/; do [ -f \"$o/docker-compose.yml\" ] || continue; n=$(basename \"$o\"); "
+                    "l=$(cd \"$o\" && docker compose -f docker-compose.yml $( [ -f .env ] && echo --env-file .env ) config --images 2>/dev/null) "
+                    "|| { echo \"$n||\"; continue; }; "
+                    "for r in $l; do echo \"$n|$r|$(docker image inspect --format '{{.Id}}' \"$r\" 2>/dev/null)\"; done; done"))
+                stacks = [z.split("|") for z in aus.splitlines() if z.count("|") == 2]
+                unklar = sorted({n for n, r, _ in stacks if not r})
+                for i in images:
+                    rc, aus = await self._sh(conn, "docker image inspect --format '{{.Id}}|{{json .RepoTags}}|{{json .RepoDigests}}|{{.Size}}|{{.Created}}' " + q(i))
+                    felder = aus.strip().split("|")
+                    if rc or len(felder) != 5:
+                        teile.append(f"- {i}: nicht vorhanden oder nicht eindeutig")
+                        continue
+                    iid, tags, digests, groesse, erstellt = felder
+                    tags = [t for t in re.findall(r'"([^"]+)"', tags)]
+                    name = ", ".join(tags) or ", ".join(d.split("@")[0] for d in re.findall(r'"([^"]+)"', digests)) or "ohne Namen"
+                    was = f"{i} ({name}, {int(groesse) / 1e9:.2f} GB, vom {erstellt[:10]})"
+                    if benutzt := [f"{n.lstrip('/')} ({st})" for im, n, st in container if im == iid]:
+                        teile.append(f"- {was}: BLEIBT, benutzt von Container {', '.join(benutzt)}")
+                    elif benutzt := sorted({n for n, _, im in stacks if im == iid}):
+                        teile.append(f"- {was}: BLEIBT, benutzt von Stack {', '.join(benutzt)}")
+                    elif "@" not in digests:
+                        teile.append(f"- {was}: BLEIBT, selbst gebaut und nicht neu ladbar; das löscht nur der Nutzer")
+                    elif len(tags) > 1:
+                        teile.append(f"- {was}: BLEIBT, hat mehrere Namen; das löscht nur der Nutzer")
+                    elif iid not in [x for x, _ in frei]:
+                        frei.append((iid, was))
+                if unklar:
+                    teile.append(f"- Hinweis: Stack nicht auswertbar, dort selbst nachsehen: {', '.join(unklar)}")
+                if not bestaetigt:
+                    return self._kurz("Nur geprüft, nichts gelöscht.\n" + "\n".join([f"- {w}: unbenutzt, kann gelöscht werden" for _, w in frei] + teile)
+                                      + ("\nNach Freigabe des Nutzers erneut mit bestaetigt=true aufrufen." if frei else ""))
+                df = "docker system df --format '{{.Type}}: {{.Size}}, davon frei machbar {{.Reclaimable}}' | grep -i ^images"
+                _, vorher = await self._sh(conn, df)
+                for iid, was in frei:
+                    # ohne -f: Docker lehnt selbst ab, wenn inzwischen doch etwas daran hängt
+                    rc, aus = await self._job(conn, f"docker image rm {q(iid)} 2>&1", f"image rm {iid[:19]}")
+                    teile.append(f"- {was}: " + ("GELÖSCHT" if rc == 0 else aus if rc is None else f"Fehler, nicht gelöscht: {aus.strip()[-300:]}"))
+                _, nachher = await self._sh(conn, df)
+        except asyncio.TimeoutError:
+            return f"Fehler: dauerte länger als {self.valves.timeout} s. Mit unraid_docker(\"images\") nachsehen."
+        return self._kurz("\n".join(teile) + f"\nVorher {vorher.strip()}\nNachher {nachher.strip()}")
 
     async def unraid_docker_dienst(self, aktion: str, __event_emitter__=None) -> str:
         """
