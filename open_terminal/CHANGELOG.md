@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.19.4.7 (2026-12-28)
+
+- **Dateien aus dem Chat öffnen wieder.** Der Knopf „Öffnen“ an einer Datei im Chat meldete „Datei konnte
+  nicht gelesen werden“ und öffnete zwei Tabs, sobald die Datei außerhalb des Homes lag (z. B. unter
+  `/share/dokumente`). Der Dateibrowser ist jetzt nicht mehr auf das Home begrenzt. An den Zugriffsrechten
+  ändert sich nichts.
+
 ## 0.19.4.6 (2026-12-26)
 
 - SolidCraft-Kommandozeile (craft_apps) 0.68.0 → 0.73.0
