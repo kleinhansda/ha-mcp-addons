@@ -1,7 +1,7 @@
 """
 title: Unraid
 author: David
-version: 0.5.0
+version: 0.5.1
 description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs; dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil). Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
 requirements: asyncssh
 """
@@ -811,7 +811,9 @@ class Tools:
                         vorgang = True
                     if vorgang:
                         return f"Fehler: Nicht gestoppt, es läuft „{var.get('mdResyncAction') or 'ein Vorgang'}“. Erst in der Unraid-Oberfläche beenden."
-                rc, aus = await self._job(conn, f"{EMCMD} cmd{'Start=Start' if aktion == 'start' else 'Stop=Stop'} 2>&1", f"array {aktion}")
+                # startState wie in der Weboberfläche: ohne den aktuellen mdState lehnt emhttpd mit „stale configuration“ ab
+                cmd = f"startState={var.get('mdState', '')}&cmd" + ("Start=Start" if aktion == "start" else "Stop=Stop")
+                rc, aus = await self._job(conn, f"{EMCMD} {shlex.quote(cmd)} 2>&1", f"array {aktion}")
                 if rc:
                     return f"Fehler: Unraid hat den Befehl abgelehnt (exit {rc}).\n" + self._kurz(aus or "(keine Ausgabe)")
                 var, disks = await self._warte_array(conn, ziel)

@@ -16,7 +16,9 @@ skript("docker", f"[ -e {d}/docker.an ]\n")
 skript("rc.docker", f"echo rc $1 >> {d}/befehle\ncase $1 in start|restart) [ -e {d}/kein_image ] && {{ echo 'No image mounted'; exit 0; }}; touch {d}/docker.an;; stop) rm -f {d}/docker.an;; esac\n")
 skript("emcmd", f"""echo em $1 >> {d}/befehle
 st() {{ sed -i "s/^fsState=.*/fsState=\\"$1\\"/" {d}/var.ini; }}
-case $1 in
+md=$(sed -n 's/^mdState="\\(.*\\)"/\\1/p' {d}/var.ini)
+[[ $1 == "startState=$md&"* ]] || {{ echo "emhttpd: stale configuration" >> {d}/syslog; exit 0; }}
+case ${{1#*&}} in
 cmdStart=Start) st Starting; (sleep 1.5; if [ -e {d}/scheitert ]; then st Stopped; else st Started; touch {d}/docker.an; fi) >/dev/null 2>&1 & ;;
 cmdStop=Stop) st Stopping; (sleep 1.5; st Stopped; rm -f {d}/docker.an) >/dev/null 2>&1 & ;;
 esac
@@ -52,7 +54,7 @@ async def main():
     lage(); r = await t.unraid_server_status()
     check("Array: Stopped" in r and 'möglich mit unraid_array("start")' in r and "läuft nicht" in r, "Status gestoppt, Start möglich", r)
     check("GEHEIM" not in r and "disk2" not in r and "parity2" not in r, "Status ohne csrf_token und leere Plätze", r)
-    r = await t.unraid_array("start"); check(r.startswith("Array gestartet.") and "Docker läuft." in r and befehle() == ["em cmdStart=Start"], "Array starten", r)
+    r = await t.unraid_array("start"); check(r.startswith("Array gestartet.") and "Docker läuft." in r and befehle() == ["em startState=STOPPED&cmdStart=Start"], "Array starten", r)
     r = await t.unraid_array("start"); check("Nichts zu tun" in r and len(befehle()) == 1, "läuft schon: kein zweiter Befehl", r)
     for w, kw in {"fehlende Platte": dict(disks={"disk1": "DISK_NP_MISSING"}, mdState="DISABLE_DISK"), "deaktivierte Platte": dict(disks={"disk1": "DISK_DSBL"}),
                   "fehlende emulierte Platte": dict(disks={"disk1": "DISK_NP_DSBL"}), "neue Platte": dict(mdResyncAction="clear"), "Wiederherstellung": dict(mdResyncAction="recon D1"),
