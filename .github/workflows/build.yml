@@ -259,6 +259,20 @@ jobs:
           start
           docker logs sp 2>&1 | tee log2.txt
           ! grep -q "Neue Datenbank" log2.txt
+          # Umzug: Dump mit einer Gruppe in eine frische App übernehmen, zweiter Start ändert nichts
+          q() { docker exec sp psql -U spliit -h 127.0.0.1 -d spliit -Atc "$1"; }
+          q "INSERT INTO \"Group\"(id,name,currency) VALUES ('g1','Umzug','€')"
+          docker exec sp pg_dump -U spliit -h 127.0.0.1 spliit > /tmp/umzug.sql
+          docker rm -f sp
+          sudo rm -rf /tmp/sp/data/* /tmp/sp/backup/*
+          sudo cp /tmp/umzug.sql "/tmp/sp/backup/spliit-$(date +%F).sql"
+          echo "{\"backup_days\": 7, \"ha_events\": true, \"import_datei\": \"spliit-$(date +%F).sql\"}" > /tmp/sp/data/options.json
+          start
+          docker logs sp 2>&1 | grep "Import: fertig: 1 Gruppen"
+          test "$(q 'SELECT name FROM "Group"')" = Umzug
+          docker restart -t 30 sp; sleep 25
+          docker logs sp 2>&1 | grep "schon übernommen"
+          test "$(q 'SELECT count(*) FROM "Group"')" = 1
           docker rm -f sp
 
   # Dawarich: echter Start mit PostgreSQL, Redis und nginx, Länder, OwnTracks, Ingress mit Präfix,

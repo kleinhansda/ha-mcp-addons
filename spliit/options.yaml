@@ -22,3 +22,14 @@ entries:
     name: Events to Home Assistant
     description: Reports new activities (expense created, changed, deleted …) every 30 seconds as event
       spliit_activity, e.g. for notifications via automation.
+- key: import_datei
+  default: ""
+  schema: str?
+  de:
+    name: Umzug – SQL-Datei übernehmen
+    description: Dateiname eines Spliit-Dumps im Backup-Ordner, z. B. spliit-2026-12-29.sql. Wird beim nächsten Start
+      einmal übernommen, nur solange diese App noch keine Gruppen enthält. Danach leeren.
+  en:
+    name: Migration – import SQL file
+    description: File name of a Spliit dump in the backup folder, e.g. spliit-2026-12-29.sql. Imported once at the
+      next start, only while this app has no groups yet. Clear it afterwards.

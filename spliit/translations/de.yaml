@@ -9,5 +9,10 @@ configuration:
     description: >-
       Meldet neue Aktivitäten (Ausgabe angelegt, geändert, gelöscht …) alle 30 Sekunden als Ereignis spliit_activity,
       z. B. für Benachrichtigungen per Automation.
+  import_datei:
+    name: Umzug – SQL-Datei übernehmen
+    description: >-
+      Dateiname eines Spliit-Dumps im Backup-Ordner, z. B. spliit-2026-12-29.sql. Wird beim nächsten Start
+      einmal übernommen, nur solange diese App noch keine Gruppen enthält. Danach leeren.
 network:
   3000/tcp: Weboberfläche. Nur eintragen, wenn Spliit ohne Cloudflared-Add-on erreichbar sein soll.
