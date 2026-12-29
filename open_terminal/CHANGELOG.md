@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.19.4.8 (2026-12-29)
+
+- PhotoCraft-Kommandozeile (craft_apps) 0.24.6 → 0.25.0
+
 ## 0.19.4.7 (2026-12-28)
 
 - **Dateien aus dem Chat öffnen wieder.** Der Knopf „Öffnen“ an einer Datei im Chat meldete „Datei konnte

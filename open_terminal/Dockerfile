@@ -148,7 +148,7 @@ RUN site=$(python3 -c 'import open_terminal, os; print(os.path.dirname(os.path.d
 # gepflegt von .github/scripts/update_versions.py. Geladen werden sie erst beim Start und nur die
 # gewählten (/usr/local/bin/terminal-craft, nach /data/craft), damit das Image nicht um ~550 MB wächst.
 ARG VECTORCRAFT_VERSION=0.27.0
-ARG PHOTOCRAFT_VERSION=0.24.6
+ARG PHOTOCRAFT_VERSION=0.25.0
 ARG PDFCRAFT_VERSION=0.23.2
 ARG LIGHTCRAFT_VERSION=0.24.0
 # SolidCraft (3D-CAD, tangency-labs/solidcraft, nicht ArtCraft): nur hier, eigenes Release-Repo
