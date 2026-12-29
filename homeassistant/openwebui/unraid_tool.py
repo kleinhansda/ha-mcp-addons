@@ -1,12 +1,13 @@
 """
 title: Unraid
 author: David
-version: 0.7.0
+version: 0.7.1
 description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs, vor Updates sichern (Compose-Dateien und PostgreSQL-Dump); dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil), unbenutzte Images löschen. Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
 requirements: asyncssh
 """
 
 import asyncio
+import difflib
 import re
 import secrets
 import shlex
@@ -15,6 +16,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+OVERRIDE = "docker-compose.override.yml"
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 ENV_RE = re.compile(r"^\s*(export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
@@ -45,7 +47,6 @@ EMCMD = "/usr/local/sbin/emcmd"
 RC_DOCKER = "/etc/rc.d/rc.docker"
 DOCKER_PAUSE = 3  # Sekunden zwischen den Prüfungen nach dem Array-Start
 DIENST_AKTIONEN = ("array_start", "array_stop", "docker_start", "docker_restart", "docker_stop")
-OVERRIDE = "docker-compose.override.yml"
 MIT_OVERRIDE = f"$( [ -f {OVERRIDE} ] && echo -f {OVERRIDE} )"  # wie der Compose Manager: Override gehört immer dazu
 ZWECK_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
 IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,200}$")
@@ -79,7 +80,8 @@ def _schwaerzen(text: str) -> str:
     t = re.sub(r'"(' + NAME + r')"(\s*:\s*)"((?:\\.|[^"\\])*)"',
                lambda m: m.group(0) if not _geheim_name(m.group(1)) else f'"{m.group(1)}"{m.group(2)}"{VERDECKT}"', t)
     # YAML/INI: password: wert  bzw.  password = wert (ganze Zeile)
-    t = re.sub(r"^(\s*-?\s*)(" + NAME + r")(\s*:\s+|\s*=\s*)(?!\s*$)(.+)$",
+    # Nur innerhalb der Zeile suchen: Sonst verschluckt „environment:“ die Folgezeile und deren Geheimnis bliebe sichtbar.
+    t = re.sub(r"^([ \t]*(?:-[ \t]*)?[\"']?)(" + NAME + r")([\"']?[ \t]*:[ \t]+|[\"']?[ \t]*=[ \t]*)(?![ \t]*$)(.+)$",
                lambda m: m.group(0) if not _geheim_name(m.group(2)) or m.group(4).strip() in ("|", ">", "{", "[")
                else f"{m.group(1)}{m.group(2)}{m.group(3)}{VERDECKT}", t, flags=re.M)
     # KEY=wert mitten im Text (Umgebung, Kommandozeile, URL-Parameter)
@@ -114,6 +116,47 @@ def _wiederherstellen(neu: str, alt: str, datei: str) -> str:
             z = z[: len(z) - len(z.lstrip())] + next(iter(treffer))
         out.append(z)
     return "\n".join(out) + ("\n" if neu.endswith("\n") else "")
+
+
+STACK_DATEIEN = ("docker-compose.yml", OVERRIDE, ".env")
+
+
+def _anzeige(pfad: str, zusatz: str = "") -> str:
+    return f"=== {pfad}{zusatz} – Anzeigezeile, gehört nicht zur Datei ==="
+
+
+def _ohne_anzeige(neu: str, pfad: str, alt: str) -> str:
+    """Hat das Modell die Anzeigezeile aus unraid_stack_lesen mitkopiert, fällt sie hier weg."""
+    erste, _, rest = neu.partition("\n")
+    e = erste.strip()
+    if (e.startswith(f"=== {pfad}") or e == f"# {pfad}") and alt.partition("\n")[0].strip() != e:
+        return rest
+    return neu
+
+
+def _wie_bisher(neu: str, alt: str) -> str:
+    """Zeilenenden und Dateiende der bisherigen Datei übernehmen, damit nur gewollte Zeilen abweichen."""
+    zeilen = neu.replace("\r\n", "\n").rstrip()
+    if zeilen == alt.replace("\r\n", "\n").rstrip():
+        return alt
+    ende = "\r\n" if "\r\n" in alt else "\n"
+    return zeilen.replace("\n", ende) + (ende if not alt or alt.endswith("\n") else "")
+
+
+def _unterschiede(alt: str, neu: str, env: bool) -> str:
+    """Geänderte Zeilen ohne Geheimnisse; bei .env nur Namen, Werte nur bei Versionsangaben."""
+    if not env:
+        d = [z for z in difflib.unified_diff(_schwaerzen(alt).splitlines(), _schwaerzen(neu).splitlines(), lineterm="", n=0)
+             if not z.startswith(("---", "+++", "@@"))]
+        return "\n".join(d) or "(nur verdeckte Werte, Leerraum oder Zeilenenden)"
+    a, n = ({m.group(2): m.group(3).strip() for z in t.splitlines() if (m := ENV_RE.match(z))} for t in (alt, neu))
+    out = []
+    for k in sorted(a.keys() | n.keys()):
+        if a.get(k) != n.get(k):
+            zeigen = re.search(r"(?:VERSION|TAG)$", k) and not _geheim_name(k)
+            out.append(f"{k}: " + (f"{a.get(k, '(fehlt)')} → {n.get(k, '(fehlt)')}" if zeigen else
+                                   "neu" if k not in a else "fehlt jetzt" if k not in n else "Wert geändert (verdeckt)"))
+    return "\n".join(out) or "(nur Kommentare, Leerraum oder Zeilenenden)"
 
 
 # ---------------------------------------------------------------- docker exec
@@ -398,28 +441,33 @@ class Tools:
                 return f"Fehler: Stack {name} hat keine docker-compose.yml in {ordner}."
             rc_env, env = await self._sh(conn, f"cat {q(ordner + '/.env')} 2>/dev/null")
             rc_ov, override = await self._sh(conn, f"cat {q(ordner + '/' + OVERRIDE)} 2>/dev/null")
-        teile = [f"# {ordner}/docker-compose.yml", compose.rstrip()]
+        teile = [_anzeige(ordner + "/docker-compose.yml"), compose.rstrip()]
         if not rc_ov and override.strip():
-            teile += ["", f"# {ordner}/{OVERRIDE} (gilt zusätzlich, hier nur lesbar)", override.rstrip()]
+            teile += ["", _anzeige(f"{ordner}/{OVERRIDE}", " (gilt zusätzlich, hier nur lesbar)"), override.rstrip()]
         if not rc_env and env.strip():
-            teile += ["", f"# {ordner}/.env (Werte verdeckt; beim Schreiben {VERDECKT} lassen, um sie zu behalten)",
+            teile += ["", _anzeige(ordner + "/.env", f" (Werte verdeckt; beim Schreiben {VERDECKT} lassen, um sie zu behalten)"),
                       self._env_verdecken(env)]
         return self._kurz("\n".join(teile))
 
-    async def unraid_stack_schreiben(self, name: str, compose: str, env: Optional[str] = None, neu: bool = False,
+    async def unraid_stack_schreiben(self, name: str, compose: Optional[str] = None, env: Optional[str] = None, neu: bool = False,
                                      __event_emitter__=None) -> str:
         """
         Legt einen Stack an (neu=true) oder ersetzt dessen docker-compose.yml und optional .env. Prüft vorher mit
         docker compose config; die bisherigen Dateien kommen nach backup/ im Stack-Ordner. Startet nichts.
-        In env Werte mit *** lassen, um bisherige Geheimnisse zu behalten.
+        Soll nur die .env anders werden (z. B. eine Version), compose weglassen: docker-compose.yml bleibt dann bytegenau.
+        In env Werte mit *** lassen, um bisherige Geheimnisse zu behalten. Die Antwort nennt die geänderten Zeilen.
         :param name: Stack-Name, z. B. formbricks
-        :param compose: vollständiger Inhalt der docker-compose.yml
+        :param compose: vollständiger Inhalt der docker-compose.yml ohne die Anzeigezeilen (===); weglassen, wenn sie gleich bleibt
         :param env: optional vollständiger Inhalt der .env (KEY=Wert je Zeile)
         :param neu: true für einen neuen Stack; ein bestehender wird dann nicht überschrieben
-        :return: Ergebnis der Prüfung und abgelegte Dateien
+        :return: Ergebnis der Prüfung, geänderte Zeilen und abgelegte Sicherung
         """
         if not self.valves.schreiben_erlaubt:
             return "Fehler: Schreiben ist abgeschaltet (Ventil schreiben_erlaubt)."
+        if compose is not None and not compose.strip():
+            compose = None
+        if compose is None and (neu or env is None):
+            return "Fehler: " + ("Ein neuer Stack braucht compose." if neu else "Weder compose noch env angegeben, nichts zu tun.")
         try:
             ordner = self._ordner(name)
             conn = await self._verbinden()
@@ -434,22 +482,35 @@ class Tools:
                 return f"Fehler: Stack {name} gibt es schon. Zum Ändern neu=false."
             if not neu and not vorhanden:
                 return f"Fehler: Stack {name} gibt es nicht. Zum Anlegen neu=true."
+            alt_compose = alt_env = ""
+            if vorhanden:
+                rc, alt_compose = await self._sh(conn, f"cat {q(ordner + '/docker-compose.yml')}")
+                if rc:
+                    return "Fehler: bisherige docker-compose.yml nicht lesbar, nichts geändert."
+                _, alt_env = await self._sh(conn, f"cat {q(ordner + '/.env')} 2>/dev/null")
+            compose = alt_compose if compose is None else _ohne_anzeige(compose, ordner + "/docker-compose.yml", alt_compose)
             await self._sh(conn, f"mkdir -p {q(ordner)}")
-            if VERDECKT in compose:
+            if VERDECKT in compose and compose != alt_compose:
                 # geschwärzte Werte aus unraid_stack_lesen: bisherige Werte wieder einsetzen
                 if not vorhanden:
                     return f"Fehler: compose enthält {VERDECKT}, aber es gibt keine bisherige Datei mit echten Werten."
-                _, alt_compose = await self._sh(conn, f"cat {q(ordner + '/docker-compose.yml')}")
                 try:
                     compose = _wiederherstellen(compose, alt_compose, "docker-compose.yml")
                 except ValueError as e:
                     return f"Fehler: {e} Nichts geändert."
             if env is not None:
-                _, alt_env = await self._sh(conn, f"cat {q(ordner + '/.env')} 2>/dev/null")
                 try:
-                    env = self._env_zusammen(env, alt_env if vorhanden else "")
+                    env = self._env_zusammen(_ohne_anzeige(env, ordner + "/.env", alt_env), alt_env)
                 except ValueError as e:
                     return f"Fehler: {e}"
+            if vorhanden:
+                compose = _wie_bisher(compose, alt_compose)
+                env = env if env is None else _wie_bisher(env, alt_env)
+                if env == alt_env:
+                    env = None
+                if compose == alt_compose and env is None:
+                    return f"Unverändert: Inhalt ist gleich, {ordner} wurde nicht angefasst."
+            gleich = vorhanden and compose == alt_compose
             # Entwurf neben die echten Dateien, prüfen, erst dann ersetzen
             await self._sh(conn, f"cat > {q(ordner + '/.entwurf.yml')}", compose)
             if env is not None:
@@ -468,16 +529,96 @@ class Tools:
                 schritte.append(f"Sicherung backup/docker-compose.{stempel}.yml")
                 if env is not None:
                     await self._sh(conn, f"[ -f {q(ordner + '/.env')} ] && cp -p {q(ordner + '/.env')} {q(ordner + '/backup/env.' + stempel)}")
-            rc, aus = await self._sh(conn, f"mv {q(ordner + '/.entwurf.yml')} {q(ordner + '/docker-compose.yml')}"
+            # Unveränderte Compose-Datei nicht neu schreiben: Sie bleibt so bytegenau.
+            rc, aus = await self._sh(conn, (f"rm -f {q(ordner + '/.entwurf.yml')}" if gleich else
+                                            f"mv {q(ordner + '/.entwurf.yml')} {q(ordner + '/docker-compose.yml')}")
                                            + (f" && mv {q(ordner + '/.entwurf.env')} {q(ordner + '/.env')} && chmod 600 {q(ordner + '/.env')}"
                                               if env is not None else ""))
             if rc:
                 return "Fehler beim Ersetzen: " + self._kurz(aus)
             if not vorhanden:
                 await self._sh(conn, f"[ -f {q(ordner + '/name')} ] || printf %s {q(name)} > {q(ordner + '/name')}")
-        return (f"{'Angelegt' if not vorhanden else 'Geändert'}: {ordner}/docker-compose.yml"
-                + (" und .env" if env is not None else "") + "; docker compose config ohne Fehler"
-                + (f"; {', '.join(schritte)}" if schritte else "") + ". Gestartet wird erst mit unraid_stack_aktion(up).")
+        dateien = ([] if gleich else ["docker-compose.yml"]) + ([".env"] if env is not None else [])
+        diff = ""
+        if vorhanden:
+            diff = ("\ndocker-compose.yml: bytegenau unverändert" if gleich else
+                    "\nÄnderungen in docker-compose.yml:\n" + self._kurz(_unterschiede(alt_compose, compose, False)))
+            if env is not None:
+                diff += "\nÄnderungen in .env:\n" + self._kurz(_unterschiede(alt_env, env, True))
+        return (f"{'Angelegt' if not vorhanden else 'Geändert'}: {ordner}/{' und '.join(dateien)}"
+                + "; docker compose config ohne Fehler"
+                + (f"; {', '.join(schritte)}" if schritte else "") + ". Gestartet wird erst mit unraid_stack_aktion(up)." + diff)
+
+    async def unraid_stack_vergleichen(self, name: str, sicherung: str = "", wiederherstellen: Optional[list[str]] = None,
+                                       __event_emitter__=None) -> str:
+        """
+        Vergleicht docker-compose.yml, docker-compose.override.yml und .env eines Stacks Byte für Byte mit einer Sicherung
+        aus unraid_stack_sichern und zeigt die Unterschiede ohne Geheimnisse. Holt auf Wunsch einzelne dieser Dateien
+        zurück (nur nach Bestätigung durch den Nutzer); die bisherige kommt vorher nach backup/. Startet nichts.
+        :param name: Stack-Name, z. B. immich
+        :param sicherung: Ordnername der Sicherung, z. B. immich-pre-v4.0.1-20261229-082708; leer = Liste der Sicherungen
+        :param wiederherstellen: Dateinamen, die zurückgeholt werden sollen, z. B. ["docker-compose.yml"]; leer = nur vergleichen
+        :return: je Datei bytegleich oder Unterschiede
+        """
+        if isinstance(wiederherstellen, str):
+            wiederherstellen = [wiederherstellen]
+        holen = [str(d).strip() for d in (wiederherstellen or []) if str(d).strip()]
+        if any(d not in STACK_DATEIEN for d in holen):
+            return f"Fehler: wiederherstellen nur mit {', '.join(STACK_DATEIEN)}. Nichts geändert."
+        if holen and not self.valves.schreiben_erlaubt:
+            return "Fehler: Schreiben ist abgeschaltet (Ventil schreiben_erlaubt)."
+        basis = self.valves.sicherungs_ordner.strip().rstrip("/")
+        if not PFAD_RE.match(basis) or ".." in basis:
+            return "Fehler: Ventil sicherungs_ordner ist kein gültiger absoluter Pfad."
+        sicherung = sicherung.strip().rstrip("/").removeprefix(basis + "/")
+        try:
+            ordner = self._ordner(name)
+            muster = re.compile(re.escape(name) + r"-(?:[A-Za-z0-9._-]+-)?\d{8}-\d{6}")
+            if sicherung and (not muster.fullmatch(sicherung) or ".." in sicherung):
+                return f"Fehler: „{sicherung}“ ist kein Name einer fertigen Sicherung von {name}. Ohne sicherung aufrufen, um sie aufzulisten."
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+        q = shlex.quote
+        async with conn:
+            if not sicherung:
+                _, aus = await self._sh(conn, f"ls -1 {q(basis)} 2>/dev/null")
+                alle = sorted((z for z in aus.splitlines() if muster.fullmatch(z)), key=lambda z: z[-15:], reverse=True)
+                return "Sicherungen (neueste zuerst):\n" + "\n".join(alle[:20]) if alle else f"Keine fertige Sicherung von {name} in {basis}."
+            quelle = f"{basis}/{sicherung}/stack"
+            rc, _ = await self._sh(conn, f"cd {q(f'{basis}/{sicherung}')} && test -f stack/docker-compose.yml && test -f {q(ordner + '/docker-compose.yml')} && sha256sum -c --quiet SHA256SUMS")
+            if rc:
+                return "Fehler: Sicherung oder Stack fehlt, oder die Prüfsummen der Sicherung stimmen nicht. Nichts geändert."
+            teile = []
+            if holen:
+                stempel = time.strftime("%Y%m%d-%H%M%S")
+                for d in holen:
+                    ziel, neu, weg = f"{ordner}/{d}", f"{ordner}/.entwurf.zurueck", f"{ordner}/backup/{d.lstrip('.')}.{stempel}"
+                    rc, aus = await self._sh(conn, f"test -f {q(quelle + '/' + d)} && mkdir -p {q(ordner + '/backup')} && "
+                                                   f"{{ [ ! -f {q(ziel)} ] || {{ cp -- {q(ziel)} {q(weg)} && cmp -s -- {q(ziel)} {q(weg)}; }}; }} && "
+                                                   f"cp -- {q(quelle + '/' + d)} {q(neu)} && cmp -s -- {q(quelle + '/' + d)} {q(neu)} && mv -f -- {q(neu)} {q(ziel)}"
+                                                   + (f" && chmod 600 {q(ziel)}" if d == ".env" else ""))
+                    if rc:
+                        return "\n".join(teile + [f"Fehler: {d} nicht wiederhergestellt. {self._kurz(aus)}"])
+                    teile.append(f"{d}: wiederhergestellt, vorige Fassung unter {weg}")
+            for d in STACK_DATEIEN:
+                a, b = f"{quelle}/{d}", f"{ordner}/{d}"
+                _, aus = await self._sh(conn, f"[ -f {q(a)} ] && echo A; [ -f {q(b)} ] && echo B; cmp -s -- {q(a)} {q(b)} && echo GLEICH")
+                da = aus.split()
+                if "GLEICH" in da:
+                    teile.append(f"{d}: bytegleich")
+                elif da == ["A"]:
+                    teile.append(f"{d}: fehlt jetzt im Stack")
+                elif da == ["B"]:
+                    teile.append(f"{d}: neu, nicht in der Sicherung")
+                elif da:
+                    _, alt = await self._sh(conn, f"cat {q(a)}")
+                    _, jetzt = await self._sh(conn, f"cat {q(b)}")
+                    teile.append(f"{d}: ANDERS (- Sicherung, + jetzt)\n" + _unterschiede(alt, jetzt, d == ".env"))
+            if holen:
+                rc, aus = await self._sh(conn, self._compose(name, ordner) + "config -q")
+                teile.append("docker compose config: " + ("ohne Fehler" if rc == 0 else "FEHLER\n" + aus))
+        return self._kurz("\n".join(teile))
 
     async def unraid_stack_aktion(self, name: str, aktion: str, dienst: str = "", __event_emitter__=None) -> str:
         """
