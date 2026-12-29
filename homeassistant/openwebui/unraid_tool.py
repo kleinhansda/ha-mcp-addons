@@ -1,8 +1,8 @@
 """
 title: Unraid
 author: David
-version: 0.6.0
-description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs; dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil), unbenutzte Images löschen. Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
+version: 0.7.0
+description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs, vor Updates sichern (Compose-Dateien und PostgreSQL-Dump); dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil), unbenutzte Images löschen. Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
 requirements: asyncssh
 """
 
@@ -45,6 +45,9 @@ EMCMD = "/usr/local/sbin/emcmd"
 RC_DOCKER = "/etc/rc.d/rc.docker"
 DOCKER_PAUSE = 3  # Sekunden zwischen den Prüfungen nach dem Array-Start
 DIENST_AKTIONEN = ("array_start", "array_stop", "docker_start", "docker_restart", "docker_stop")
+OVERRIDE = "docker-compose.override.yml"
+MIT_OVERRIDE = f"$( [ -f {OVERRIDE} ] && echo -f {OVERRIDE} )"  # wie der Compose Manager: Override gehört immer dazu
+ZWECK_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
 IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,200}$")
 PFAD_RE = re.compile(r"^/[A-Za-z0-9_./ @+=:-]{0,300}$")
 
@@ -165,6 +168,64 @@ def _startbedenken(var: dict, disks: dict) -> list:
     return out
 
 
+# Läuft auf Unraid. Schreibt nur in einen neuen Ordner; Passwörter erscheinen nicht in der Ausgabe.
+SICHERN_SH = r"""set -u -o pipefail; umask 077
+stack=@STACK@; name=@NAME@; basis=@BASIS@; ziel=@ZIEL@; tmp=$ziel.unvollstaendig
+ende() { echo "ABGEBROCHEN: $1"; [ -d "$tmp" ] && echo "Reste liegen in $tmp"; exit 1; }
+[ -f "$stack/docker-compose.yml" ] || ende "Stack $name hat keine docker-compose.yml in $stack"
+[ -d "$basis" ] || ende "$basis gibt es nicht (Array gestartet? Ordner oder Freigabe muss der Nutzer anlegen)"
+[ -e "$ziel" ] && ende "$ziel gibt es schon"
+mkdir "$tmp" || ende "Ordner nicht anlegbar"
+mkdir "$tmp/stack" || ende "Ordner nicht anlegbar"
+for f in "$stack"/* "$stack"/.[!.]*; do
+  [ -f "$f" ] || continue
+  b=$(basename "$f"); case $b in .entwurf.*) continue;; esac
+  cp -p -- "$f" "$tmp/stack/$b" && cmp -s -- "$f" "$tmp/stack/$b" || ende "$b nicht bytegenau kopiert"
+  echo "Datei $b: bytegenau"
+done
+ids=$(docker ps -aq --filter "label=com.docker.compose.project=$name") || ende "Docker antwortet nicht"
+[ -n "$ids" ] || ende "keine Container zu Stack $name gefunden, Datenbank daher nicht gesichert"
+docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}} {{.State.Status}}' $ids > "$tmp/images.txt" || ende "Image-Versionen nicht lesbar"
+pg=0
+for c in $ids; do
+  n=$(docker inspect --format '{{.Name}}' "$c"); n=${n#/}
+  img=$(docker inspect --format '{{.Config.Image}}' "$c")
+  if [ "$(docker inspect --format '{{.State.Running}}' "$c")" != true ]; then
+    case $img in *postgres*|*pgvecto*|*timescale*|*postgis*) ende "$n läuft nicht, Datenbank nicht sicherbar";; esac
+    echo "Hinweis: $n läuft nicht"; continue
+  fi
+  if docker exec "$c" sh -c 'command -v mariadbd || command -v mysqld || command -v mongod' >/dev/null 2>&1; then
+    ende "$n ist MariaDB/MySQL/MongoDB, das sichert dieses Werkzeug nicht"
+  fi
+  # Nur echte Server: Auch Programm-Container bringen pg_dump mit, haben aber keinen lokalen Server.
+  docker exec "$c" sh -c 'command -v pg_dump >/dev/null && unset PGHOST PGPORT && pg_isready -q' >/dev/null 2>&1 || {
+    case $img in *postgres*|*pgvecto*|*timescale*|*postgis*) ende "$n: PostgreSQL antwortet nicht";; esac; continue; }
+  pg=$((pg+1))
+  P='unset PGHOST PGPORT PGDATABASE; U=${POSTGRES_USER:-postgres}'
+  bytes=$(docker exec "$c" sh -c "$P"'; exec psql -U "$U" -d template1 -XAtc "select coalesce(sum(pg_database_size(datname)),0)::bigint from pg_database"') || ende "$n: Größe nicht lesbar"
+  frei=$(df -PB1 "$tmp" | awk 'NR==2{print $4}')
+  [ "$frei" -gt "$bytes" ] || ende "zu wenig Platz in $basis: frei $frei Byte, Datenbank $bytes Byte"
+  docker exec "$c" sh -c "$P"'; exec pg_dumpall -U "$U" --globals-only --no-role-passwords' > "$tmp/$n.rollen.sql" || ende "$n: Rollen nicht lesbar"
+  dbs=$(docker exec "$c" sh -c "$P"'; exec psql -U "$U" -d template1 -XAtc "select datname from pg_database where datallowconn and not datistemplate order by 1"') || ende "$n: Datenbanken nicht lesbar"
+  [ -n "$dbs" ] || ende "$n: keine Datenbank gefunden"
+  while IFS= read -r db; do
+    case $db in *[!A-Za-z0-9_.-]*) ende "$n: Datenbankname mit Sonderzeichen";; esac
+    z="$tmp/$n.$db.sql.gz"
+    docker exec -e "SICHERN_DB=$db" "$c" sh -c "$P"'; exec pg_dump --clean --if-exists -U "$U" --dbname="$SICHERN_DB"' < /dev/null | gzip > "$z" || ende "$n/$db: pg_dump fehlgeschlagen"
+    gzip -t "$z" || ende "$n/$db: gzip-Prüfung fehlgeschlagen"
+    gzip -dc "$z" | tail -n 20 | grep -q -- '-- PostgreSQL database dump complete' || ende "$n/$db: Dump ohne Abschlusszeile"
+    t=$(gzip -dc "$z" | grep -c '^COPY ' || true)
+    echo "Dump $n/$db: $(du -h "$z" | cut -f1), $t Tabellen, gzip und Abschlusszeile in Ordnung"
+  done <<< "$dbs"
+done
+[ "$pg" -gt 0 ] || echo "Hinweis: kein PostgreSQL-Container in diesem Stack, nur Dateien gesichert"
+( cd "$tmp" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum -c --quiet SHA256SUMS ) || ende "Prüfsummen fehlerhaft"
+mv -- "$tmp" "$ziel" || ende "Umbenennen fehlgeschlagen"
+echo "VOLLSTÄNDIG: $ziel ($(du -sh "$ziel" | cut -f1))"
+echo "Nicht enthalten: Volumes, Uploads, Fotos. Ein Restore wurde nicht getestet."
+"""
+
+
 class Tools:
     class Valves(BaseModel):
         host: str = Field(default="192.168.10.40", description="Adresse des Unraid-Servers")
@@ -181,6 +242,8 @@ class Tools:
         max_zeichen: int = Field(default=12000, description="Ausgabe an das Modell kürzen")
         timeout: int = Field(default=300, description="Sekunden je SSH-Aufruf (Obergrenze, auch für das Warten auf Jobs)")
         warten: int = Field(default=45, description="So viele Sekunden auf einen Befehl warten; danach läuft er als Hintergrund-Job weiter und die Antwort nennt die Job-ID")
+        sichern_erlaubt: bool = Field(default=True, description="unraid_stack_sichern erlauben (legt nur neue Ordner an, überschreibt und löscht nichts)")
+        sicherungs_ordner: str = Field(default="/mnt/user/backups", description="Hierhin schreibt unraid_stack_sichern, je Sicherung ein neuer Unterordner; der Ordner muss schon vorhanden sein")
         exec_container: str = Field(default="*", description="Kommagetrennt: Container, in denen unraid_exec Befehle ausführen darf; * = alle")
         exec_schreiben: bool = Field(default=True, description="unraid_exec: chown, chmod, cp, mkdir, touch und ändernde occ-Befehle zulassen")
         exec_schreibpfade: str = Field(default="/config,/data,/var/www,/app/www", description="Kommagetrennt: nur darunter darf unraid_exec schreiben (Pfade im Container)")
@@ -264,7 +327,7 @@ class Tools:
 
     def _compose(self, name: str, ordner: str, datei: str = "docker-compose.yml") -> str:
         q = shlex.quote
-        return (f"cd {q(ordner)} && docker compose -p {q(name)} -f {q(datei)} "
+        return (f"cd {q(ordner)} && docker compose -p {q(name)} -f {q(datei)} {MIT_OVERRIDE} "
                 f"$( [ -f .env ] && echo --env-file .env ) ")
 
     @staticmethod
@@ -319,7 +382,7 @@ class Tools:
 
     async def unraid_stack_lesen(self, name: str, __event_emitter__=None) -> str:
         """
-        Zeigt docker-compose.yml und .env eines Stacks. Werte in .env erscheinen als ***.
+        Zeigt docker-compose.yml, docker-compose.override.yml und .env eines Stacks. Werte in .env erscheinen als ***.
         :param name: Stack-Name, z. B. formbricks
         :return: Inhalt der Dateien
         """
@@ -334,7 +397,10 @@ class Tools:
             if rc:
                 return f"Fehler: Stack {name} hat keine docker-compose.yml in {ordner}."
             rc_env, env = await self._sh(conn, f"cat {q(ordner + '/.env')} 2>/dev/null")
+            rc_ov, override = await self._sh(conn, f"cat {q(ordner + '/' + OVERRIDE)} 2>/dev/null")
         teile = [f"# {ordner}/docker-compose.yml", compose.rstrip()]
+        if not rc_ov and override.strip():
+            teile += ["", f"# {ordner}/{OVERRIDE} (gilt zusätzlich, hier nur lesbar)", override.rstrip()]
         if not rc_env and env.strip():
             teile += ["", f"# {ordner}/.env (Werte verdeckt; beim Schreiben {VERDECKT} lassen, um sie zu behalten)",
                       self._env_verdecken(env)]
@@ -389,7 +455,7 @@ class Tools:
             if env is not None:
                 await self._sh(conn, f"cat > {q(ordner + '/.entwurf.env')}", env)
             env_arg = "--env-file .entwurf.env" if env is not None else "$( [ -f .env ] && echo --env-file .env )"
-            rc, pruef = await self._sh(conn, f"cd {q(ordner)} && docker compose -p {q(name)} -f .entwurf.yml {env_arg} config -q")
+            rc, pruef = await self._sh(conn, f"cd {q(ordner)} && docker compose -p {q(name)} -f .entwurf.yml {MIT_OVERRIDE} {env_arg} config -q")
             if rc:
                 await self._sh(conn, f"rm -f {q(ordner + '/.entwurf.yml')} {q(ordner + '/.entwurf.env')}")
                 if not vorhanden:
@@ -454,6 +520,45 @@ class Tools:
         if aktion == "config":
             aus = re.sub(r"^(\s*[A-Za-z0-9_]*(?:PASS|KEY|SECRET|TOKEN)[A-Za-z0-9_]*\s*:\s*).+$", r"\1" + VERDECKT, aus, flags=re.M | re.I)
         return f"exit {rc}\n" + self._kurz(aus or "(keine Ausgabe)")
+
+    async def unraid_stack_sichern(self, name: str, zweck: str = "", __event_emitter__=None) -> str:
+        """
+        Sichert einen Stack vor einem Update in einen neuen Ordner: alle Compose- und Env-Dateien bytegenau, die laufenden
+        Image-Versionen und von jedem PostgreSQL-Container des Stacks einen geprüften Dump je Datenbank (gzip). Der Stack
+        läuft dabei weiter. Überschreibt und löscht nichts. Nicht enthalten: Volumes, Uploads, Fotos und andere Datenbanken.
+        :param name: Stack-Name, z. B. immich
+        :param zweck: optional kurzer Zusatz für den Ordnernamen, z. B. pre-v4.0.1
+        :return: Ordner, Dateien mit Größe und Prüfergebnis, oder Fehler
+        """
+        if not self.valves.sichern_erlaubt:
+            return "Fehler: Sichern ist abgeschaltet (Ventil sichern_erlaubt). Nicht auf anderem Weg versuchen."
+        if zweck and (not ZWECK_RE.match(zweck) or ".." in zweck):
+            return "Fehler: zweck nur a–z, 0–9, Punkt, - und _, höchstens 61 Zeichen."
+        basis = self.valves.sicherungs_ordner.strip().rstrip("/")
+        if not PFAD_RE.match(basis) or ".." in basis:
+            return "Fehler: Ventil sicherungs_ordner ist kein gültiger absoluter Pfad."
+        try:
+            ordner = self._ordner(name)
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+        q = shlex.quote
+        ziel = f"{basis}/{name}-{zweck + '-' if zweck else ''}{time.strftime('%Y%m%d-%H%M%S')}"
+        # Erst nach <ziel>.unvollstaendig schreiben, am Ende umbenennen: Ein fertiger Name heißt vollständig und geprüft.
+        skript = SICHERN_SH.replace("@STACK@", q(ordner)).replace("@NAME@", q(name)).replace("@BASIS@", q(basis)).replace("@ZIEL@", q(ziel))
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": f"Unraid: {name} sichern", "done": False}})
+        try:
+            async with conn:
+                rc, aus = await self._job(conn, "bash -c " + q(skript) + " 2>&1", f"sichern {name}")
+        except asyncio.TimeoutError:
+            return f"Fehler: dauerte länger als {self.valves.timeout} s (Ventil timeout)."
+        finally:
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": f"Unraid: {name} sichern", "done": True}})
+        if rc is None:
+            return self._kurz(aus) + "\nFertig ist die Sicherung erst, wenn dort „VOLLSTÄNDIG“ steht."
+        return ("" if rc == 0 else "Fehler: Sicherung NICHT vollständig, Update nicht beginnen.\n") + self._kurz(aus or "(keine Ausgabe)")
 
     async def unraid_docker(self, befehl: str, __event_emitter__=None) -> str:
         """
@@ -595,7 +700,7 @@ class Tools:
             return a, True, None
         return None, False, (f"Befehl {cmd} nicht erlaubt. Lesend: occ (lesende Unterbefehle), {', '.join(sorted(EXEC_LESEND))}, "
                              f"php -v/-m, nginx -t; schreibend: {', '.join(sorted(EXEC_SCHREIBEND))} und ändernde occ-Befehle. "
-                             f"Nicht möglich: rm, mv, sh, Skripte, Netzwerk.")
+                             f"Nicht möglich: rm, mv, sh, Skripte, Netzwerk. Datenbank-Dump und Sicherung vor Updates: unraid_stack_sichern.")
 
     async def unraid_exec(self, container: str, befehle: list[str], benutzer: str = "", __event_emitter__=None) -> str:
         """
@@ -879,7 +984,7 @@ class Tools:
                 # Welche Images nennen die Stacks (auch gestoppte ohne Container)?
                 _, aus = await self._sh(conn, (
                     f"for o in {q(self.valves.stacks_ordner.rstrip('/'))}/*/; do [ -f \"$o/docker-compose.yml\" ] || continue; n=$(basename \"$o\"); "
-                    "l=$(cd \"$o\" && docker compose -f docker-compose.yml $( [ -f .env ] && echo --env-file .env ) config --images 2>/dev/null) "
+                    "l=$(cd \"$o\" && docker compose -f docker-compose.yml " + MIT_OVERRIDE + " $( [ -f .env ] && echo --env-file .env ) config --images 2>/dev/null) "
                     "|| { echo \"$n||\"; continue; }; "
                     "for r in $l; do echo \"$n|$r|$(docker image inspect --format '{{.Id}}' \"$r\" 2>/dev/null)\"; done; done"))
                 stacks = [z.split("|") for z in aus.splitlines() if z.count("|") == 2]
