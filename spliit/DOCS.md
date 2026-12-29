@@ -26,6 +26,16 @@ Cloudflared im Heimnetz direkt aufrufen willst.
 |---|---|
 | `backup_days` | Täglicher SQL-Dump nach `/backup/spliit-<Datum>.sql`, so viele Tage aufbewahren. 0 = aus |
 | `ha_events` | Neue Aktivitäten alle 30 s als Ereignis `spliit_activity` an Home Assistant melden |
+| `import_datei` | Einmaliger Umzug: Dateiname eines SQL-Dumps in `/backup`, siehe unten |
+
+## Umzug aus einer anderen Spliit-Instanz
+
+1. SQL-Dump der alten Instanz als `.sql` in den Backup-Ordner von Home Assistant legen.
+2. Dateinamen bei `import_datei` eintragen und die App neu starten.
+3. Im Protokoll steht `Import: fertig` mit der Zahl der Gruppen, Teilnehmer und Ausgaben. Option danach leeren.
+
+Übernommen wird nur, solange die App noch keine Gruppen enthält. Passt etwas nicht, bleibt alles beim
+Alten und das Protokoll nennt den Grund. Die Links der Gruppen bleiben gleich, nur die Adresse davor ändert sich.
 
 ## Ereignisse in Home Assistant
 

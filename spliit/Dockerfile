@@ -7,6 +7,6 @@ USER root
 RUN apk add --no-cache postgresql16 postgresql16-client su-exec curl jq \
  && pg_ctl --version && psql --version
 
-COPY run.sh /run.sh
-RUN chmod +x /run.sh
+COPY run.sh import.sh /
+RUN chmod +x /run.sh /import.sh
 ENTRYPOINT ["/run.sh"]

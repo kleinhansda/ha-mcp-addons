@@ -1,6 +1,7 @@
 #!/bin/sh
 # Start von Spliit mit eingebautem PostgreSQL (Daten in /data/postgres).
-# Optionen: backup_days (tägliche SQL-Dumps nach /backup), ha_events (Ereignis spliit_activity).
+# Optionen: backup_days (tägliche SQL-Dumps nach /backup), ha_events (Ereignis spliit_activity),
+# import_datei (einmaliger Umzug, siehe import.sh).
 set -e
 OPTIONS=${OPTIONS_PATH:-/data/options.json}
 DATA=${SPLIIT_DATA:-/data}
@@ -35,6 +36,12 @@ done
 psql -U spliit -h 127.0.0.1 -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='spliit'" | grep -q 1 \
   || createdb -U spliit -h 127.0.0.1 spliit
 log "PostgreSQL $(psql -U spliit -h 127.0.0.1 -d spliit -Atc 'SHOW server_version') bereit"
+
+# --- Einmaliger Import eines SQL-Dumps (Umzug aus einer anderen Spliit-Instanz)
+IMPORT_DATEI=$(opt import_datei)
+if [ -n "$IMPORT_DATEI" ]; then
+  /import.sh "$IMPORT_DATEI" || true
+fi
 
 # --- Schema anlegen/aktualisieren (vor dem Watcher, der braucht die Tabelle Activity)
 npx prisma migrate deploy
