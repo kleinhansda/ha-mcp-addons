@@ -3,17 +3,38 @@
 from __future__ import annotations
 
 import io
+from functools import lru_cache
 from pathlib import Path
 
 import segno
 from PIL import Image, ImageDraw, ImageFont
 
-from .const import DOTS_PER_MM, MAX_LENGTH_MM, PRINT_DOTS
+from .const import DOTS_PER_MM, FONTS, MAX_LENGTH_MM, PRINT_DOTS, STANDARD
 
-FONT = Path(__file__).parent / "fonts" / "DejaVuSans-Bold.ttf"
+FONT_DIR = Path(__file__).parent / "fonts"
 MARGIN = DOTS_PER_MM
-MIN_FONT, MAX_FONT = 10, 72
+MIN_FONT, MAX_FONT = 10, 110
 SPACING = 2
+
+
+@lru_cache(maxsize=256)
+def _font(name: str, size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONT_DIR / FONTS[name]), size)
+
+
+@lru_cache(maxsize=1024)
+def _has_glyph(name: str, char: str) -> bool:
+    font = _font(name, 40)
+    missing = font.getmask("\uffff")
+    glyph = font.getmask(char)
+    return glyph.size != missing.size or bytes(glyph) != bytes(missing)
+
+
+def pick_font(name: str, text: str) -> str:
+    """Nimm die Standardschrift, wenn der gewählten Schrift Zeichen fehlen."""
+    if all(char.isspace() or _has_glyph(name, char) for char in text):
+        return name
+    return STANDARD
 
 
 def render_qr(content: str) -> Image.Image:
@@ -32,11 +53,15 @@ def render_qr(content: str) -> Image.Image:
     return image.resize((size, size), Image.Resampling.NEAREST)
 
 
-def render_text(text: str, max_width: int) -> Image.Image:
+def render_text(text: str, max_width: int, name: str = STANDARD) -> Image.Image:
     """Zeichne Text so groß wie möglich, eng beschnitten."""
+    if not _has_glyph(name, "→"):
+        # Pfeil der Kabel-Vorlage, damit die gewählte Schrift erhalten bleibt
+        text = text.replace("→", ">")
+    name = pick_font(name, text)
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     for size in range(MAX_FONT, MIN_FONT - 1, -1):
-        font = ImageFont.truetype(str(FONT), size)
+        font = _font(name, size)
         left, top, right, bottom = probe.multiline_textbbox(
             (0, 0), text, font=font, align="center", spacing=SPACING
         )
@@ -53,7 +78,10 @@ def render_text(text: str, max_width: int) -> Image.Image:
 
 
 def render_label(
-    text: str, qr: str | None = None, length_mm: int | None = None
+    text: str,
+    qr: str | None = None,
+    length_mm: int | None = None,
+    font: str | None = None,
 ) -> Image.Image:
     """Setze QR-Code und Text zusammen. Ohne Länge passt sich das Etikett an."""
     text = "\n".join(line.strip() for line in text.strip().splitlines())
@@ -69,7 +97,7 @@ def render_label(
     if text:
         if space < 1:
             raise ValueError("Der Text passt nicht auf das Etikett")
-        parts.append(render_text(text, space))
+        parts.append(render_text(text, space, font or STANDARD))
     elif space < -2 * MARGIN:
         raise ValueError("Der QR-Code passt nicht auf das Etikett")
     content = sum(part.width for part in parts) + 2 * MARGIN * (len(parts) - 1)

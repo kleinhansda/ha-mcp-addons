@@ -16,9 +16,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.etikett import api
 from custom_components.etikett import protocol as p
-from custom_components.etikett.const import DOMAIN
+from custom_components.etikett.const import DOMAIN, FONTS
 from custom_components.etikett.printer import Printer, PrinterError
-from custom_components.etikett.render import render_label, render_qr
+from custom_components.etikett.render import pick_font, render_label, render_qr
 
 ADDRESS = "A4:93:40:00:00:01"
 NAME = "T0179G000000J001"
@@ -316,6 +316,18 @@ def test_qr(content) -> None:
     assert render_label("", content).width < image.width
     qr = render_qr(content)
     assert qr.width == qr.height <= 88
+
+
+@pytest.mark.parametrize("font", FONTS)
+def test_fonts(font) -> None:
+    assert pick_font(font, "ÄÖÜäöüß 0123456789 .,:;-+/()&€ · x") == font
+    image = render_label("Gulasch\n30.12.2026", None, None, font)
+    assert image.height == 88
+    assert image.convert("L").getextrema() == (0, 255)
+
+
+def test_font_fallback() -> None:
+    assert pick_font("handschrift", "漢") == "standard"
 
 
 def test_qr_limits() -> None:

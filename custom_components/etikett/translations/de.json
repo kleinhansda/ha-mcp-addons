@@ -50,6 +50,10 @@
           "name": "Datum",
           "description": "Hängt das heutige Datum als letzte Zeile an."
         },
+        "schrift": {
+          "name": "Schrift",
+          "description": "Schriftart. Fehlt ihr ein Zeichen, wird die Standardschrift verwendet."
+        },
         "laenge": {
           "name": "Länge",
           "description": "Länge in Millimetern. Ohne Angabe passt sie sich dem Text an."
@@ -70,6 +74,19 @@
           "name": "Drucker",
           "description": "Nur nötig, wenn mehrere Drucker eingerichtet sind."
         }
+      }
+    }
+  },
+  "selector": {
+    "schrift": {
+      "options": {
+        "standard": "Standard",
+        "schmal": "Schmal",
+        "rund": "Rund",
+        "serif": "Serif",
+        "schreibmaschine": "Schreibmaschine",
+        "handschrift": "Handschrift",
+        "plakat": "Plakat (nur Großbuchstaben)"
       }
     }
   }

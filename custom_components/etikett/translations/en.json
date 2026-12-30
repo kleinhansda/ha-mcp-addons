@@ -50,6 +50,10 @@
           "name": "Date",
           "description": "Adds today's date as the last line."
         },
+        "schrift": {
+          "name": "Font",
+          "description": "Font. The standard font is used if a character is missing."
+        },
         "laenge": {
           "name": "Length",
           "description": "Length in millimetres. Fits the text if omitted."
@@ -70,6 +74,19 @@
           "name": "Printer",
           "description": "Only needed with more than one printer."
         }
+      }
+    }
+  },
+  "selector": {
+    "schrift": {
+      "options": {
+        "standard": "Standard",
+        "schmal": "Condensed",
+        "rund": "Rounded",
+        "serif": "Serif",
+        "schreibmaschine": "Typewriter",
+        "handschrift": "Handwriting",
+        "plakat": "Poster (capitals only)"
       }
     }
   }

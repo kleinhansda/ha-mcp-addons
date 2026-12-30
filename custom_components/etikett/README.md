@@ -3,7 +3,7 @@
 Integration für Home Assistant, die Etiketten auf dem Supvan/Katasymbol E10 druckt, ohne
 Hersteller-App und ohne Cloud. Verbunden wird über Bluetooth LE, auch über Bluetooth-Proxys.
 
-> **Status:** früher Stand (0.2).
+> **Status:** früher Stand (0.3).
 
 ## Einrichtung
 
@@ -20,10 +20,11 @@ Die Karte wird mit der Integration geladen, eine Ressource muss nicht eingetrage
 ```yaml
 type: custom:etikett-card
 title: Etiketten      # optional
+schrift: standard     # optional, sonst die zuletzt gewählte
 vorlage: gefriergut   # optional: frei, gefriergut, kabel, kiste
 ```
 
-Sie zeigt Live-Vorschau, QR-Code, Kopien, Warteschlange und die letzten 30 Etiketten zum
+Sie zeigt Live-Vorschau, Schriften, QR-Code, Kopien, Warteschlange und die letzten 30 Etiketten zum
 Bearbeiten und Nachdrucken. Nach Installation oder Update die Seite einmal neu laden.
 
 ## Warteschlange
@@ -38,6 +39,7 @@ selbst wiederholt, sondern stehen mit dem Fehler im Verlauf. So entstehen keine 
 |---|---|
 | `text` | Eine oder mehrere Zeilen, Schrift so groß wie möglich |
 | `qr` | Inhalt eines QR-Codes links neben dem Text |
+| `schrift` | `standard`, `schmal`, `rund`, `serif`, `schreibmaschine`, `handschrift` oder `plakat` (nur Großbuchstaben). Fehlt der Schrift ein Zeichen, druckt die Standardschrift |
 | `datum` | Hängt das heutige Datum als letzte Zeile an |
 | `laenge` | Länge in mm, sonst passend zum Text |
 | `kopien` | 1 bis 20 |
