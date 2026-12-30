@@ -1,0 +1,36 @@
+drucken:
+  fields:
+    text:
+      required: true
+      example: "Gulasch\n30.12.2026"
+      selector:
+        text:
+          multiline: true
+    laenge:
+      selector:
+        number:
+          min: 10
+          max: 300
+          unit_of_measurement: mm
+          mode: box
+    kopien:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 20
+          mode: box
+    dichte:
+      default: 4
+      selector:
+        number:
+          min: 1
+          max: 7
+    nur_vorschau:
+      default: false
+      selector:
+        boolean:
+    drucker:
+      selector:
+        config_entry:
+          integration: etikett
