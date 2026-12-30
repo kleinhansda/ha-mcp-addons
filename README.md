@@ -63,6 +63,12 @@ Außerdem, ohne MCP-Server:
 | [Spliit](spliit/DOCS.md) | [Spliit](https://github.com/spliit-app/spliit) (offizielles Image) + PostgreSQL | Ausgaben in Gruppen teilen (Alternative zu Splitwise), ohne Benutzerkonten, mit täglicher Sicherung und dem Ereignis `spliit_activity` für Home Assistant |
 | [Dawarich](dawarich/DOCS.md) | [Dawarich](https://github.com/Freika/dawarich) (offizielles Image) + PostgreSQL/PostGIS, Redis | Eigene Standort-Zeitleiste (Alternative zu Google Timeline) mit Home-Assistant-Tracker und Seitenleiste. Startet auch ohne erreichbaren Geocoder, spielt die Länder ein, Umzug aus einer anderen Dawarich-App. Updates wie bei Open WebUI |
 
+Und eine Integration für Home Assistant (über den Marketplace/HACS statt über den App Store):
+
+| Integration | Wofür |
+|---|---|
+| [Etikett](custom_components/etikett/README.md) | Etiketten auf dem Supvan/Katasymbol E10 per Bluetooth drucken, auch über Bluetooth-Proxys, mit der Aktion `etikett.drucken` |
+
 ## Icons
 
 Alle Apps tragen denselben runden Badge in Dunkelblau und Bernstein mit einem eigenen,
@@ -185,6 +191,7 @@ Warum Add-ons und nicht HACS, Portainer-Stacks, MCPHub oder die gehosteten Serve
 | `.github/workflows/update.yml` | Prüft täglich neue Releases (MCP-Server, mcp-auth-proxy, Open WebUI, Open Terminal) und trägt sie nach bestandenem Test auf beiden Architekturen ein |
 | `homeassistant/pyscript/` | Skripte für Home Assistant selbst (Aufräumen des Arbeitsordners, KI-Verbrauch, Prüfskript für HA-SSH) |
 | `homeassistant/openwebui/` | Eigene Werkzeuge für Open WebUI, siehe [Open-WebUI-Werkzeuge](#open-webui-werkzeuge) |
+| `custom_components/etikett/`, `hacs.json`, `tests/etikett/` | Integration Etikett, Marketplace-Angaben und Tests |
 | `docs/` | Hintergrund und Entscheidungen |
 
 Ein weiterer stdio-MCP-Server wird zum Add-on, indem man einen Add-on-Ordner mit `config.yaml`,

@@ -1,0 +1,30 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "confirm": { "description": "Etikettendrucker {name} einrichten?" },
+      "user": { "data": { "address": "Drucker" } }
+    },
+    "abort": {
+      "already_configured": "Der Drucker ist bereits eingerichtet.",
+      "already_in_progress": "Die Einrichtung läuft bereits.",
+      "no_devices_found": "Kein Drucker gefunden. Ist er eingeschaltet und nicht mit dem Handy verbunden?",
+      "not_supported": "Dieses Gerät wird nicht unterstützt."
+    }
+  },
+  "entity": { "image": { "vorschau": { "name": "Vorschau" } } },
+  "services": {
+    "drucken": {
+      "name": "Etikett drucken",
+      "description": "Druckt Text auf ein Etikett.",
+      "fields": {
+        "text": { "name": "Text", "description": "Eine oder mehrere Zeilen. Die Schrift wird so groß wie möglich." },
+        "laenge": { "name": "Länge", "description": "Länge in Millimetern. Ohne Angabe passt sie sich dem Text an." },
+        "kopien": { "name": "Kopien", "description": "Anzahl gleicher Etiketten." },
+        "dichte": { "name": "Dichte", "description": "Schwärzung von 1 (hell) bis 7 (dunkel)." },
+        "nur_vorschau": { "name": "Nur Vorschau", "description": "Erzeugt das Bild, ohne zu drucken." },
+        "drucker": { "name": "Drucker", "description": "Nur nötig, wenn mehrere Drucker eingerichtet sind." }
+      }
+    }
+  }
+}
