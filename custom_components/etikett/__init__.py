@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-import logging
-from dataclasses import dataclass, field
-from time import monotonic
-from typing import Any
+from pathlib import Path
 
 import voluptuous as vol
-from bleak.exc import BleakError
-from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
-from homeassistant.components import bluetooth
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import (
@@ -22,21 +18,25 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, DOTS_PER_MM, MAX_LENGTH_MM
-from .printer import Printer, PrinterError
-from .protocol import Job, encode_job, image_to_columns
-from .render import render_text, to_png
+from . import api
+from .const import DOMAIN, MAX_LENGTH_MM
+from .manager import EtikettManager, build_preview
+from .printer import PrinterError
 
-_LOGGER = logging.getLogger(__name__)
-PLATFORMS = [Platform.IMAGE]
+PLATFORMS = [Platform.IMAGE, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+CARD_URL = f"/{DOMAIN}/etikett-card.js"
+WAIT_SECONDS = 20
 
 SERVICE_SCHEMA = vol.Schema(
     {
-        vol.Required("text"): vol.All(cv.string, vol.Length(min=1, max=500)),
+        vol.Optional("text", default=""): vol.All(cv.string, vol.Length(max=500)),
+        vol.Optional("qr"): vol.All(cv.string, vol.Length(max=500)),
+        vol.Optional("datum", default=False): cv.boolean,
         vol.Optional("laenge"): vol.All(
             vol.Coerce(int), vol.Range(min=10, max=MAX_LENGTH_MM)
         ),
@@ -51,66 +51,11 @@ SERVICE_SCHEMA = vol.Schema(
     }
 )
 
-
-@dataclass
-class EtikettData:
-    """Laufzeitdaten eines Druckers."""
-
-    address: str
-    preview: bytes | None = None
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+type EtikettConfigEntry = ConfigEntry[EtikettManager]
 
 
-type EtikettConfigEntry = ConfigEntry[EtikettData]
-
-
-def _build(
-    text: str, length: int | None, copies: int, density: int
-) -> tuple[bytes, float, Job]:
-    image = render_text(text, length)
-    columns = image_to_columns(image)
-    job = encode_job([columns] * copies, density)
-    return to_png(image), image.width / DOTS_PER_MM, job
-
-
-async def _print(
-    hass: HomeAssistant, address: str, name: str, job: Job, density: int
-) -> dict[str, Any]:
-    device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
-    if device is None:
-        raise HomeAssistantError(
-            f"{name} ist nicht erreichbar. Ist der Drucker eingeschaltet, in "
-            "Reichweite eines Bluetooth-Proxys und nicht mit dem Handy verbunden?"
-        )
-    info = bluetooth.async_last_service_info(hass, address, connectable=True)
-    scanner = bluetooth.async_scanner_by_source(hass, info.source) if info else None
-    begin = monotonic()
-    client = None
-    try:
-        client = await establish_connection(
-            BleakClientWithServiceCache, device, name, max_attempts=3
-        )
-        connected = monotonic() - begin
-        printer = Printer(client)
-        await printer.start()
-        result = await printer.print_job(job, density)
-    except (BleakError, TimeoutError, PrinterError) as err:
-        raise HomeAssistantError(f"Druck fehlgeschlagen: {err}") from err
-    finally:
-        if client is not None:
-            try:
-                await client.disconnect()
-            except (BleakError, TimeoutError) as err:
-                _LOGGER.debug("Trennen fehlgeschlagen: %s", err)
-    return {
-        **result,
-        "sekunden_verbinden": round(connected, 2),
-        "empfaenger": scanner.name if scanner else None,
-        "rssi": info.rssi if info else None,
-    }
-
-
-def _entry_for(hass: HomeAssistant, wanted: str | None) -> EtikettConfigEntry:
+def find_entry(hass: HomeAssistant, wanted: str | None) -> EtikettConfigEntry:
+    """Finde den gewünschten oder den einzigen Drucker."""
     entries = [
         entry
         for entry in hass.config_entries.async_entries(DOMAIN)
@@ -124,49 +69,76 @@ def _entry_for(hass: HomeAssistant, wanted: str | None) -> EtikettConfigEntry:
     return entries[0]
 
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Registriere die Aktion."""
-
-    async def drucken(call: ServiceCall) -> ServiceResponse:
-        entry = _entry_for(hass, call.data.get("drucker"))
-        data = entry.runtime_data
-        density = call.data["dichte"]
-        try:
-            png, length, job = await hass.async_add_executor_job(
-                _build,
-                call.data["text"],
-                call.data.get("laenge"),
-                call.data["kopien"],
-                density,
-            )
-        except ValueError as err:
-            raise ServiceValidationError(str(err)) from err
-        data.preview = png
-        async_dispatcher_send(hass, f"{DOMAIN}_{entry.entry_id}")
-        response = {"laenge_mm": round(length, 1), "gedruckt": False}
+async def _drucken(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    manager = find_entry(hass, call.data.get("drucker")).runtime_data
+    label = {
+        key: call.data[key]
+        for key in ("text", "qr", "laenge", "kopien", "dichte")
+        if call.data.get(key)
+    }
+    label["text"] = call.data["text"].strip()
+    if call.data["datum"]:
+        today = dt_util.now().strftime("%d.%m.%Y")
+        label["text"] = f"{label['text']}\n{today}".strip()
+    try:
+        png, length = await hass.async_add_executor_job(build_preview, label)
+        manager.preview = png
+        response = {"laenge_mm": length, "gedruckt": False, "status": "vorschau"}
         if call.data["nur_vorschau"]:
+            manager.async_changed()
             return response
-        async with data.lock:
-            result = await _print(hass, data.address, entry.title, job, density)
-        return {**response, **result, "gedruckt": True}
+        future = await manager.async_submit(label)
+    except ValueError as err:
+        raise ServiceValidationError(str(err)) from err
+    if not manager.printing and not manager.online:
+        return {**response, "status": "wartet"}
+    try:
+        async with asyncio.timeout(WAIT_SECONDS):
+            result = await asyncio.shield(future)
+    except TimeoutError:
+        status = "druckt" if manager.printing else "wartet"
+        return {**response, "status": status}
+    except PrinterError as err:
+        raise HomeAssistantError(f"Druck fehlgeschlagen: {err}") from err
+    except asyncio.CancelledError:
+        if future.cancelled():
+            return {**response, "status": "entfernt"}
+        raise
+    return {**response, **result, "gedruckt": True, "status": "gedruckt"}
 
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Registriere Aktion, Befehle und Karte."""
     hass.services.async_register(
         DOMAIN,
         "drucken",
-        drucken,
+        _drucken,
         schema=SERVICE_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
+    api.async_register(hass)
+    card = Path(__file__).parent / "frontend" / "etikett-card.js"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(card), True)]
+    )
+    version = (await async_get_integration(hass, DOMAIN)).version
+    add_extra_js_url(hass, f"{CARD_URL}?v={version}")
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EtikettConfigEntry) -> bool:
     """Richte einen Drucker ein."""
-    entry.runtime_data = EtikettData(entry.data[CONF_ADDRESS])
+    manager = EtikettManager(hass, entry, entry.data[CONF_ADDRESS])
+    await manager.async_load()
+    entry.runtime_data = manager
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(manager.async_start())
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EtikettConfigEntry) -> bool:
     """Entferne einen Drucker."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await entry.runtime_data.async_stop()
+    return unloaded

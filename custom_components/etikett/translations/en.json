@@ -2,8 +2,14 @@
   "config": {
     "flow_title": "{name}",
     "step": {
-      "confirm": { "description": "Set up label printer {name}?" },
-      "user": { "data": { "address": "Printer" } }
+      "confirm": {
+        "description": "Set up label printer {name}?"
+      },
+      "user": {
+        "data": {
+          "address": "Printer"
+        }
+      }
     },
     "abort": {
       "already_configured": "The printer is already configured.",
@@ -12,18 +18,58 @@
       "not_supported": "This device is not supported."
     }
   },
-  "entity": { "image": { "vorschau": { "name": "Preview" } } },
+  "entity": {
+    "image": {
+      "vorschau": {
+        "name": "Preview"
+      }
+    },
+    "sensor": {
+      "warteschlange": {
+        "name": "Queue"
+      },
+      "akku": {
+        "name": "Battery"
+      }
+    }
+  },
   "services": {
     "drucken": {
       "name": "Print label",
-      "description": "Prints text on a label.",
+      "description": "Prints text or a QR code. If the printer is off, the job waits until it is back.",
       "fields": {
-        "text": { "name": "Text", "description": "One or more lines. The font is as large as fits." },
-        "laenge": { "name": "Length", "description": "Length in millimetres. Fits the text if omitted." },
-        "kopien": { "name": "Copies", "description": "Number of identical labels." },
-        "dichte": { "name": "Density", "description": "Darkness from 1 (light) to 7 (dark)." },
-        "nur_vorschau": { "name": "Preview only", "description": "Creates the image without printing." },
-        "drucker": { "name": "Printer", "description": "Only needed with more than one printer." }
+        "text": {
+          "name": "Text",
+          "description": "One or more lines. The font is as large as fits."
+        },
+        "qr": {
+          "name": "QR code",
+          "description": "Content of a QR code to the left of the text, for example a link."
+        },
+        "datum": {
+          "name": "Date",
+          "description": "Adds today's date as the last line."
+        },
+        "laenge": {
+          "name": "Length",
+          "description": "Length in millimetres. Fits the text if omitted."
+        },
+        "kopien": {
+          "name": "Copies",
+          "description": "Number of identical labels."
+        },
+        "dichte": {
+          "name": "Density",
+          "description": "Darkness from 1 (light) to 7 (dark)."
+        },
+        "nur_vorschau": {
+          "name": "Preview only",
+          "description": "Creates the image without printing."
+        },
+        "drucker": {
+          "name": "Printer",
+          "description": "Only needed with more than one printer."
+        }
       }
     }
   }
