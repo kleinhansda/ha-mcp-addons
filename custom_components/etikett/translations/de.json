@@ -2,8 +2,14 @@
   "config": {
     "flow_title": "{name}",
     "step": {
-      "confirm": { "description": "Etikettendrucker {name} einrichten?" },
-      "user": { "data": { "address": "Drucker" } }
+      "confirm": {
+        "description": "Etikettendrucker {name} einrichten?"
+      },
+      "user": {
+        "data": {
+          "address": "Drucker"
+        }
+      }
     },
     "abort": {
       "already_configured": "Der Drucker ist bereits eingerichtet.",
@@ -12,18 +18,58 @@
       "not_supported": "Dieses Gerät wird nicht unterstützt."
     }
   },
-  "entity": { "image": { "vorschau": { "name": "Vorschau" } } },
+  "entity": {
+    "image": {
+      "vorschau": {
+        "name": "Vorschau"
+      }
+    },
+    "sensor": {
+      "warteschlange": {
+        "name": "Warteschlange"
+      },
+      "akku": {
+        "name": "Akku"
+      }
+    }
+  },
   "services": {
     "drucken": {
       "name": "Etikett drucken",
-      "description": "Druckt Text auf ein Etikett.",
+      "description": "Druckt Text oder QR-Code. Ist der Drucker aus, wartet der Auftrag, bis er wieder da ist.",
       "fields": {
-        "text": { "name": "Text", "description": "Eine oder mehrere Zeilen. Die Schrift wird so groß wie möglich." },
-        "laenge": { "name": "Länge", "description": "Länge in Millimetern. Ohne Angabe passt sie sich dem Text an." },
-        "kopien": { "name": "Kopien", "description": "Anzahl gleicher Etiketten." },
-        "dichte": { "name": "Dichte", "description": "Schwärzung von 1 (hell) bis 7 (dunkel)." },
-        "nur_vorschau": { "name": "Nur Vorschau", "description": "Erzeugt das Bild, ohne zu drucken." },
-        "drucker": { "name": "Drucker", "description": "Nur nötig, wenn mehrere Drucker eingerichtet sind." }
+        "text": {
+          "name": "Text",
+          "description": "Eine oder mehrere Zeilen. Die Schrift wird so groß wie möglich."
+        },
+        "qr": {
+          "name": "QR-Code",
+          "description": "Inhalt eines QR-Codes links neben dem Text, zum Beispiel ein Link."
+        },
+        "datum": {
+          "name": "Datum",
+          "description": "Hängt das heutige Datum als letzte Zeile an."
+        },
+        "laenge": {
+          "name": "Länge",
+          "description": "Länge in Millimetern. Ohne Angabe passt sie sich dem Text an."
+        },
+        "kopien": {
+          "name": "Kopien",
+          "description": "Anzahl gleicher Etiketten."
+        },
+        "dichte": {
+          "name": "Dichte",
+          "description": "Schwärzung von 1 (hell) bis 7 (dunkel)."
+        },
+        "nur_vorschau": {
+          "name": "Nur Vorschau",
+          "description": "Erzeugt das Bild, ohne zu drucken."
+        },
+        "drucker": {
+          "name": "Drucker",
+          "description": "Nur nötig, wenn mehrere Drucker eingerichtet sind."
+        }
       }
     }
   }

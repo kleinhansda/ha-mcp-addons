@@ -1,11 +1,18 @@
 drucken:
   fields:
     text:
-      required: true
       example: "Gulasch\n30.12.2026"
       selector:
         text:
           multiline: true
+    qr:
+      example: https://example.org
+      selector:
+        text:
+    datum:
+      default: false
+      selector:
+        boolean:
     laenge:
       selector:
         number:

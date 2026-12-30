@@ -1,14 +1,28 @@
 {
   "domain": "etikett",
   "name": "Etikett",
-  "bluetooth": [{ "local_name": "T01*", "connectable": true }],
-  "codeowners": ["@kleinhansda"],
+  "bluetooth": [
+    {
+      "local_name": "T01*",
+      "connectable": true
+    }
+  ],
+  "codeowners": [
+    "@kleinhansda"
+  ],
   "config_flow": true,
-  "dependencies": ["bluetooth_adapters"],
-  "documentation": "https://github.com/kleinhansda/ha-addons/tree/main/custom_components/etikett",
+  "dependencies": [
+    "bluetooth_adapters",
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/kleinhansda/ha-mcp-addons/tree/main/custom_components/etikett",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/kleinhansda/ha-addons/issues",
-  "requirements": [],
-  "version": "0.1.0"
+  "issue_tracker": "https://github.com/kleinhansda/ha-mcp-addons/issues",
+  "requirements": [
+    "segno==1.6.6"
+  ],
+  "version": "0.2.0"
 }

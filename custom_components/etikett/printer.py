@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from time import monotonic
 from typing import Any
 
@@ -128,7 +128,12 @@ class Printer:
                 ) from err
             self._acks = False
 
-    async def print_job(self, job: p.Job, density: int) -> dict[str, Any]:
+    async def print_job(
+        self,
+        job: p.Job,
+        density: int,
+        before_start: Callable[[], Awaitable[None]] | None = None,
+    ) -> dict[str, Any]:
         """Drucke einen Auftrag und gib Messwerte zurück."""
         begin = monotonic()
         status = await self._wait(
@@ -139,6 +144,8 @@ class Printer:
         )
         battery = status.battery_v
         await self.command(p.CMD_HEAD_RATE, p.head_rate(density))
+        if before_start:
+            await before_start()
         started = monotonic()
         first_data = 0.0
         try:

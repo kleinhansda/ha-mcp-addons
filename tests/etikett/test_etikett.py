@@ -1,20 +1,24 @@
 """Tests der Etikett-Integration mit simuliertem Drucker."""
 
 import asyncio
+import json
 import lzma
+from time import monotonic
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from PIL import Image
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.etikett import api
 from custom_components.etikett import protocol as p
 from custom_components.etikett.const import DOMAIN
 from custom_components.etikett.printer import Printer, PrinterError
-from custom_components.etikett.render import render_text
+from custom_components.etikett.render import render_label, render_qr
 
 ADDRESS = "A4:93:40:00:00:01"
 NAME = "T0179G000000J001"
@@ -107,7 +111,7 @@ def decode(buffers: list[bytes]) -> list[bytes]:
     [("Hallo", None), ("Gulasch\nÄÖÜ 30.12.2026", None), ("Ein langer Text " * 6, 120)],
 )
 async def test_print(acks, mtu, text, length) -> None:
-    columns = p.image_to_columns(render_text(text, length))
+    columns = p.image_to_columns(render_label(text, None, length))
     client = FakeClient(acks, mtu)
     printer = Printer(client)
     await printer.start()
@@ -146,11 +150,11 @@ def test_frame_reader_resync() -> None:
 
 
 def test_render_limits() -> None:
-    assert render_text("x", 50).size == (400, 88)
+    assert render_label("x", None, 50).size == (400, 88)
     with pytest.raises(ValueError, match="leer"):
-        render_text("  \n ")
+        render_label("  \n ")
     with pytest.raises(ValueError, match="passt nicht"):
-        render_text("Viel zu langer Text für so wenig Platz", 10)
+        render_label("Viel zu langer Text für so wenig Platz", None, 10)
     with pytest.raises(ValueError, match="Bildhöhe"):
         p.image_to_columns(Image.new("L", (10, 20)))
 
@@ -161,17 +165,20 @@ def _custom(enable_custom_integrations):
 
 
 @pytest.fixture
-async def entry(hass):
+async def entry(hass, radio):
     hass.config.components.add("bluetooth_adapters")
-    hass.http = Mock()
+    hass.http = Mock(async_register_static_paths=AsyncMock())
     entry = MockConfigEntry(
         domain=DOMAIN, title=NAME, unique_id=ADDRESS, data={"address": ADDRESS}
     )
     entry.add_to_hass(hass)
-    with patch("homeassistant.setup._async_process_dependencies", return_value=[]):
+    with (
+        patch("homeassistant.setup._async_process_dependencies", return_value=[]),
+        patch("custom_components.etikett.add_extra_js_url"),
+    ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
-    return entry
+        yield entry
 
 
 async def call(hass, **data):
@@ -180,48 +187,142 @@ async def call(hass, **data):
     )
 
 
-async def test_action(hass, entry) -> None:
-    base = "custom_components.etikett"
-    client = FakeClient()
+class Radio:
+    """Ersetzt die Bluetooth-Funktionen und zählt Verbindungen."""
 
-    async def connect(*args, **kwargs):
-        return client
+    def __init__(self, client) -> None:
+        self.client, self.online, self.connects, self.fail = client, True, 0, False
 
-    result = await call(hass, text="Hallo", nur_vorschau=True)
-    assert result["gedruckt"] is False
-    states = hass.states.async_all("image")
-    assert len(states) == 1
-    assert states[0].state != "unknown"
+    def info(self, *args, **kwargs):
+        age = 0 if self.online else 999
+        return SimpleNamespace(source="x", rssi=-60, time=monotonic() - age)
 
-    info = SimpleNamespace(source="x", rssi=-60)
+    async def connect(self, *args, **kwargs):
+        self.connects += 1
+        if self.fail:
+            raise BleakError("weg")
+        self.client.printing = False
+        return self.client
+
+
+@pytest.fixture
+def radio():
+    radio = Radio(FakeClient())
+    base = "custom_components.etikett.manager"
     with (
         patch(f"{base}.bluetooth.async_ble_device_from_address", return_value=object()),
-        patch(f"{base}.bluetooth.async_last_service_info", return_value=info),
+        patch(f"{base}.bluetooth.async_last_service_info", radio.info),
         patch(
             f"{base}.bluetooth.async_scanner_by_source",
             return_value=SimpleNamespace(name="Proxy"),
         ),
-        patch(f"{base}.establish_connection", connect),
+        patch(f"{base}.establish_connection", radio.connect),
     ):
-        result = await call(hass, text="Hallo", kopien=2)
+        yield radio
+
+
+async def test_print_now(hass, radio, entry) -> None:
+    result = await call(hass, text="Hallo", nur_vorschau=True)
+    assert result["status"] == "vorschau"
+    assert radio.connects == 0
+    assert hass.states.async_all("image")[0].state != "unknown"
+
+    result = await call(hass, text="Hallo", kopien=2, datum=True)
     assert result["gedruckt"] is True
     assert result["empfaenger"] == "Proxy"
-    assert client.disconnected
-    assert len(client.buffers()) == 2
+    assert radio.client.disconnected
+    manager = entry.runtime_data
+    assert manager.queue == []
+    assert manager.history[0]["text"].startswith("Hallo\n")
+    assert manager.history[0]["fehler"] is None
+    assert manager.battery == 3.95
 
-    with (
-        patch(f"{base}.bluetooth.async_ble_device_from_address", return_value=None),
-        pytest.raises(HomeAssistantError, match="nicht erreichbar"),
-    ):
-        await call(hass, text="Hallo")
-    with pytest.raises(ServiceValidationError):
-        await call(hass, text="   ")
-    with pytest.raises(ServiceValidationError):
-        await call(hass, text="x", drucker="gibt es nicht")
-
+    for bad in ({"text": "  "}, {"text": "x", "drucker": "gibt es nicht"}):
+        with pytest.raises(ServiceValidationError):
+            await call(hass, **bad)
     assert await hass.config_entries.async_unload(entry.entry_id)
     with pytest.raises(ServiceValidationError):
         await call(hass, text="x")
+
+
+async def test_queue_waits_and_survives_restart(hass, radio, entry) -> None:
+    radio.online = False
+    assert (await call(hass, text="Eins"))["status"] == "wartet"
+    assert (await call(hass, text="Zwei"))["status"] == "wartet"
+    assert radio.connects == 0
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    manager = entry.runtime_data
+    assert [x["text"] for x in manager.queue] == ["Eins", "Zwei"]
+
+    # Verbindung klappt erst nicht: Aufträge bleiben erhalten
+    radio.online = radio.fail = True
+    manager._tick(None)
+    await manager._worker
+    assert len(manager.queue) == 2
+    manager._tick(None)
+    assert radio.connects == 1  # Pause vor dem nächsten Versuch
+
+    radio.fail, manager._retry_at = False, 0
+    manager._tick(None)
+    await manager._worker
+    assert manager.queue == []
+    assert [x["text"] for x in manager.history] == ["Zwei", "Eins"]
+
+
+async def test_error_is_not_repeated(hass, radio, entry) -> None:
+    radio.client.fail_start = True
+    with pytest.raises(HomeAssistantError, match="nicht gestartet"):
+        await call(hass, text="Hallo")
+    manager = entry.runtime_data
+    assert manager.queue == []
+    assert "nicht gestartet" in manager.history[0]["fehler"]
+    manager._tick(None)
+    assert radio.connects == 1
+
+
+async def test_interrupted_job_is_not_repeated(hass, radio, entry) -> None:
+    manager = entry.runtime_data
+    radio.online = False
+    await call(hass, text="Halb")
+    manager.queue[0]["begonnen"] = True
+    await manager._save()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    manager = entry.runtime_data
+    assert manager.queue == []
+    assert "unterbrochen" in manager.history[0]["fehler"]
+
+
+async def test_websocket(hass, radio, entry) -> None:
+    connection = Mock(subscriptions={})
+    manager = entry.runtime_data
+    api.ws_subscribe(hass, connection, {"id": 1})
+    assert connection.send_message.call_args[0][0]["event"]["online"] is True
+    radio.online = False
+    await call(hass, text="Weg damit")
+    state = connection.send_message.call_args[0][0]["event"]
+    assert [x["text"] for x in state["warteschlange"]] == ["Weg damit"]
+    assert await manager.async_remove(state["warteschlange"][0]["id"])
+    assert not await manager.async_remove("gibt es nicht")
+    assert manager.queue == []
+    json.dumps(manager.state())
+    connection.subscriptions[1]()
+    assert connection.send_message.call_count >= 3
+
+
+@pytest.mark.parametrize("content", ["https://ha.example.org/a/7", "x" * 100])
+def test_qr(content) -> None:
+    image = render_label("Kiste 7", content)
+    assert image.height == 88
+    assert render_label("", content).width < image.width
+    qr = render_qr(content)
+    assert qr.width == qr.height <= 88
+
+
+def test_qr_limits() -> None:
+    with pytest.raises(ValueError, match="zu lang"):
+        render_label("", "x" * 500)
+    with pytest.raises(ValueError, match="passt nicht"):
+        render_label("", "x", 10)
 
 
 @pytest.mark.parametrize(

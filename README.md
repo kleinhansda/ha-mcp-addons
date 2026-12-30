@@ -67,7 +67,7 @@ Und eine Integration für Home Assistant (über den Marketplace/HACS statt über
 
 | Integration | Wofür |
 |---|---|
-| [Etikett](custom_components/etikett/README.md) | Etiketten auf dem Supvan/Katasymbol E10 per Bluetooth drucken, auch über Bluetooth-Proxys, mit der Aktion `etikett.drucken` |
+| [Etikett](custom_components/etikett/README.md) | Etiketten auf dem Supvan/Katasymbol E10 per Bluetooth drucken, auch über Bluetooth-Proxys: Karte mit Vorschau, QR-Codes und Verlauf, Warteschlange, Aktion `etikett.drucken` |
 
 ## Icons
 
