@@ -14,13 +14,13 @@ drucken:
       selector:
         boolean:
     schrift:
-      default: standard
+      default: plakat
       selector:
         select:
           translation_key: schrift
           mode: dropdown
           options:
-            - standard
+            - klassisch
             - schmal
             - rund
             - serif

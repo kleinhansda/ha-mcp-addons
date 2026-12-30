@@ -9,9 +9,10 @@ PRINT_DOTS = 88
 DOTS_PER_MM = 8
 MAX_LENGTH_MM = 300
 
-STANDARD = "standard"
+DEFAULT_FONT = "plakat"
+FALLBACK_FONT = "klassisch"
 FONTS = {
-    STANDARD: "DejaVuSans-Bold.ttf",
+    FALLBACK_FONT: "DejaVuSans-Bold.ttf",
     "schmal": "BarlowCondensed_600SemiBold.ttf",
     "rund": "Nunito_800ExtraBold.ttf",
     "serif": "Bitter_700Bold.ttf",

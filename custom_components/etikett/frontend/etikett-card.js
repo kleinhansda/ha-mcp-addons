@@ -42,13 +42,13 @@ const VORLAGEN = {
 };
 
 const SCHRIFTEN = {
-  standard: "Standard",
+  plakat: "Plakat (nur Großbuchstaben)",
+  klassisch: "Klassisch",
   schmal: "Schmal",
   rund: "Rund",
   serif: "Serif",
   schreibmaschine: "Schreibmaschine",
   handschrift: "Handschrift",
-  plakat: "Plakat (nur Großbuchstaben)",
 };
 const MERKER = "etikett-card-schrift";
 const gemerkt = () => {
@@ -291,7 +291,7 @@ class EtikettCard extends HTMLElement {
   }
 
   _schriftWaehlen(schrift) {
-    this.$.schrift.value = SCHRIFTEN[schrift] ? schrift : "standard";
+    this.$.schrift.value = SCHRIFTEN[schrift] ? schrift : "plakat";
   }
 
   _qrSchalten(an) {

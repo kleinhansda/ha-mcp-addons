@@ -23,7 +23,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from . import api
-from .const import DOMAIN, FONTS, MAX_LENGTH_MM, STANDARD
+from .const import DEFAULT_FONT, DOMAIN, FONTS, MAX_LENGTH_MM
 from .manager import EtikettManager, build_preview
 from .printer import PrinterError
 
@@ -37,7 +37,7 @@ SERVICE_SCHEMA = vol.Schema(
         vol.Optional("text", default=""): vol.All(cv.string, vol.Length(max=500)),
         vol.Optional("qr"): vol.All(cv.string, vol.Length(max=500)),
         vol.Optional("datum", default=False): cv.boolean,
-        vol.Optional("schrift", default=STANDARD): vol.In(FONTS),
+        vol.Optional("schrift", default=DEFAULT_FONT): vol.In(FONTS),
         vol.Optional("laenge"): vol.All(
             vol.Coerce(int), vol.Range(min=10, max=MAX_LENGTH_MM)
         ),

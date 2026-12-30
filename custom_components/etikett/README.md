@@ -20,7 +20,7 @@ Die Karte wird mit der Integration geladen, eine Ressource muss nicht eingetrage
 ```yaml
 type: custom:etikett-card
 title: Etiketten      # optional
-schrift: standard     # optional, sonst die zuletzt gewählte
+schrift: plakat       # optional, sonst die zuletzt gewählte
 vorlage: gefriergut   # optional: frei, gefriergut, kabel, kiste
 ```
 
@@ -39,7 +39,7 @@ selbst wiederholt, sondern stehen mit dem Fehler im Verlauf. So entstehen keine 
 |---|---|
 | `text` | Eine oder mehrere Zeilen, Schrift so groß wie möglich |
 | `qr` | Inhalt eines QR-Codes links neben dem Text |
-| `schrift` | `standard`, `schmal`, `rund`, `serif`, `schreibmaschine`, `handschrift` oder `plakat` (nur Großbuchstaben). Fehlt der Schrift ein Zeichen, druckt die Standardschrift |
+| `schrift` | `plakat` (Standard, nur Großbuchstaben), `klassisch`, `schmal`, `rund`, `serif`, `schreibmaschine` oder `handschrift`. Fehlt der Schrift ein Zeichen, druckt `klassisch` |
 | `datum` | Hängt das heutige Datum als letzte Zeile an |
 | `laenge` | Länge in mm, sonst passend zum Text |
 | `kopien` | 1 bis 20 |

@@ -52,7 +52,7 @@
         },
         "schrift": {
           "name": "Schrift",
-          "description": "Schriftart. Fehlt ihr ein Zeichen, wird die Standardschrift verwendet."
+          "description": "Schriftart, Standard ist Plakat. Fehlt ihr ein Zeichen, wird Klassisch verwendet."
         },
         "laenge": {
           "name": "Länge",
@@ -80,13 +80,13 @@
   "selector": {
     "schrift": {
       "options": {
-        "standard": "Standard",
+        "plakat": "Plakat (nur Großbuchstaben)",
+        "klassisch": "Klassisch",
         "schmal": "Schmal",
         "rund": "Rund",
         "serif": "Serif",
         "schreibmaschine": "Schreibmaschine",
-        "handschrift": "Handschrift",
-        "plakat": "Plakat (nur Großbuchstaben)"
+        "handschrift": "Handschrift"
       }
     }
   }

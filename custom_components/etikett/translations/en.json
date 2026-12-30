@@ -52,7 +52,7 @@
         },
         "schrift": {
           "name": "Font",
-          "description": "Font. The standard font is used if a character is missing."
+          "description": "Font, poster by default. Classic is used if a character is missing."
         },
         "laenge": {
           "name": "Length",
@@ -80,13 +80,13 @@
   "selector": {
     "schrift": {
       "options": {
-        "standard": "Standard",
+        "plakat": "Poster (capitals only)",
+        "klassisch": "Classic",
         "schmal": "Condensed",
         "rund": "Rounded",
         "serif": "Serif",
         "schreibmaschine": "Typewriter",
-        "handschrift": "Handwriting",
-        "plakat": "Poster (capitals only)"
+        "handschrift": "Handwriting"
       }
     }
   }

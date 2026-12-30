@@ -327,7 +327,7 @@ def test_fonts(font) -> None:
 
 
 def test_font_fallback() -> None:
-    assert pick_font("handschrift", "漢") == "standard"
+    assert pick_font("handschrift", "漢") == "klassisch"
 
 
 def test_qr_limits() -> None:

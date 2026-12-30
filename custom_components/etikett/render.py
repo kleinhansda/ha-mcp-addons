@@ -9,7 +9,14 @@ from pathlib import Path
 import segno
 from PIL import Image, ImageDraw, ImageFont
 
-from .const import DOTS_PER_MM, FONTS, MAX_LENGTH_MM, PRINT_DOTS, STANDARD
+from .const import (
+    DEFAULT_FONT,
+    DOTS_PER_MM,
+    FALLBACK_FONT,
+    FONTS,
+    MAX_LENGTH_MM,
+    PRINT_DOTS,
+)
 
 FONT_DIR = Path(__file__).parent / "fonts"
 MARGIN = DOTS_PER_MM
@@ -31,10 +38,10 @@ def _has_glyph(name: str, char: str) -> bool:
 
 
 def pick_font(name: str, text: str) -> str:
-    """Nimm die Standardschrift, wenn der gewählten Schrift Zeichen fehlen."""
+    """Nimm die klassische Schrift, wenn der gewählten Schrift Zeichen fehlen."""
     if all(char.isspace() or _has_glyph(name, char) for char in text):
         return name
-    return STANDARD
+    return FALLBACK_FONT
 
 
 def render_qr(content: str) -> Image.Image:
@@ -53,7 +60,7 @@ def render_qr(content: str) -> Image.Image:
     return image.resize((size, size), Image.Resampling.NEAREST)
 
 
-def render_text(text: str, max_width: int, name: str = STANDARD) -> Image.Image:
+def render_text(text: str, max_width: int, name: str = DEFAULT_FONT) -> Image.Image:
     """Zeichne Text so groß wie möglich, eng beschnitten."""
     if not _has_glyph(name, "→"):
         # Pfeil der Kabel-Vorlage, damit die gewählte Schrift erhalten bleibt
@@ -97,7 +104,7 @@ def render_label(
     if text:
         if space < 1:
             raise ValueError("Der Text passt nicht auf das Etikett")
-        parts.append(render_text(text, space, font or STANDARD))
+        parts.append(render_text(text, space, font or DEFAULT_FONT))
     elif space < -2 * MARGIN:
         raise ValueError("Der QR-Code passt nicht auf das Etikett")
     content = sum(part.width for part in parts) + 2 * MARGIN * (len(parts) - 1)
