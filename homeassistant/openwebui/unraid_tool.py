@@ -1,17 +1,22 @@
 """
 title: Unraid
 author: David
-version: 0.7.1
-description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs, vor Updates sichern (Compose-Dateien und PostgreSQL-Dump); dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil), unbenutzte Images löschen. Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
+version: 0.8.0
+description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs, vor Updates sichern (Compose-Dateien und PostgreSQL-Dump); freigegebene Ordner bytegenau in die Inbox kopieren (z. B. für Migrationen); dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil), unbenutzte Images löschen. Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
 requirements: asyncssh
 """
 
 import asyncio
 import difflib
+import hashlib
+import os
 import re
 import secrets
 import shlex
+import shutil
+import tarfile
 import time
+from pathlib import Path
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -50,6 +55,9 @@ DIENST_AKTIONEN = ("array_start", "array_stop", "docker_start", "docker_restart"
 MIT_OVERRIDE = f"$( [ -f {OVERRIDE} ] && echo -f {OVERRIDE} )"  # wie der Compose Manager: Override gehört immer dazu
 ZWECK_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$")
 IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,200}$")
+# unraid_ordner_holen: Dateien mit Zugangsdaten werden nie kopiert (Kopien laufen nicht durch _schwaerzen)
+HOLEN_AUSSER = (".env", "*.env", ".env.*", "*.key", "*.pem", "*.p12", "*.pfx", "*.kdbx", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".htpasswd",
+                "users.auth.php*", "local.protected.php*", "mysql.conf.php*", "config.php", "wp-config.php", "settings.php", "auth.json", "*secret*", "*credential*", "*password*")
 PFAD_RE = re.compile(r"^/[A-Za-z0-9_./ @+=:-]{0,300}$")
 
 # ---------------------------------------------------------------- Schwärzen
@@ -287,6 +295,9 @@ class Tools:
         warten: int = Field(default=45, description="So viele Sekunden auf einen Befehl warten; danach läuft er als Hintergrund-Job weiter und die Antwort nennt die Job-ID")
         sichern_erlaubt: bool = Field(default=True, description="unraid_stack_sichern erlauben (legt nur neue Ordner an, überschreibt und löscht nichts)")
         sicherungs_ordner: str = Field(default="/mnt/user/backups", description="Hierhin schreibt unraid_stack_sichern, je Sicherung ein neuer Unterordner; der Ordner muss schon vorhanden sein")
+        kopie_ordner: str = Field(default="", description="Kommagetrennt: nur diese Ordner (und darunter) darf unraid_ordner_holen kopieren, z. B. /mnt/user/appdata/dokuwiki; leer = abgeschaltet. Das Modell kann den Inhalt danach lesen")
+        kopie_ziel: str = Field(default="/share/openwebui/inbox", description="Hierhin kopiert unraid_ordner_holen, je Aufruf ein neuer Unterordner")
+        kopie_max_mb: int = Field(default=2000, description="Größter Ordner in MB, den unraid_ordner_holen kopiert")
         exec_container: str = Field(default="*", description="Kommagetrennt: Container, in denen unraid_exec Befehle ausführen darf; * = alle")
         exec_schreiben: bool = Field(default=True, description="unraid_exec: chown, chmod, cp, mkdir, touch und ändernde occ-Befehle zulassen")
         exec_schreibpfade: str = Field(default="/config,/data,/var/www,/app/www", description="Kommagetrennt: nur darunter darf unraid_exec schreiben (Pfade im Container)")
@@ -701,6 +712,136 @@ class Tools:
             return self._kurz(aus) + "\nFertig ist die Sicherung erst, wenn dort „VOLLSTÄNDIG“ steht."
         return ("" if rc == 0 else "Fehler: Sicherung NICHT vollständig, Update nicht beginnen.\n") + self._kurz(aus or "(keine Ausgabe)")
 
+    async def unraid_ordner_holen(self, pfad: str, unterordner: Optional[list[str]] = None, __event_emitter__=None) -> str:
+        """
+        Kopiert einen freigegebenen Ordner vom Unraid-Server bytegenau in einen neuen Ordner der Inbox, wo das Terminal ihn lesen kann,
+        z. B. für eine Migration: pfad="/mnt/user/appdata/dokuwiki/dokuwiki/data", unterordner=["pages", "meta", "media"].
+        Jede Datei wird per SHA-256 mit dem Original verglichen. Auf Unraid wird nur gelesen. Dafür nicht cat oder base64 über unraid_exec nehmen.
+        Den genauen Pfad vorher mit unraid_host ("ls …") nachsehen. Dateien mit Zugangsdaten und Symlinks werden ausgelassen und gezählt.
+        :param pfad: absoluter Ordner auf Unraid (Host-Pfad, nicht der Pfad im Container)
+        :param unterordner: optional nur diese Unterordner von pfad (Liste), sonst alles
+        :return: Zielordner mit Anzahl und Größe, oder Fehler
+        """
+        v = self.valves
+        frei = [o.strip().rstrip("/") for o in v.kopie_ordner.split(",") if o.strip().rstrip("/")]
+        if not frei:
+            return "Fehler: Kein Ordner zum Kopieren freigegeben. Der Nutzer trägt ihn im Ventil kopie_ordner ein."
+        if isinstance(unterordner, str):
+            unterordner = [u for u in re.split(r"[,\n]", unterordner) if u.strip()]
+        unter = [str(u).strip().strip("/") for u in unterordner or []]
+        for x in [pfad or "", *("/" + u for u in unter)]:
+            if not PFAD_RE.match(x) or ".." in x or x == "/":
+                return f"Fehler: ungültiger Pfad {x!r} (absolut, ohne '..' und ohne Sonderzeichen; unterordner relativ zu pfad)."
+        basis = Path(v.kopie_ziel)
+        if not basis.is_dir():
+            return f"Fehler: Zielordner {basis} gibt es nicht (Ventil kopie_ziel)."
+        try:
+            conn = await self._verbinden()
+        except Exception as e:
+            return f"Fehler: {e}"
+
+        async def status(text, fertig=False):
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": f"Unraid: {text}", "done": fertig}})
+
+        async def roh(befehl, **k):
+            return await asyncio.wait_for(conn.run(befehl, check=False, encoding=None, **k), timeout=v.timeout)
+
+        q = shlex.quote
+        ziel = teil = archiv = None
+        try:
+            async with conn:
+                echte = []
+                for x in [pfad] + [pfad.rstrip("/") + "/" + u for u in unter]:
+                    rc, e = await self._sh(conn, f"realpath -e -- {q(x)}")
+                    e = e.strip()
+                    if rc or not any(e == o or e.startswith(o + "/") for o in frei):
+                        return f"Fehler: {x} nicht vorhanden oder nicht freigegeben (Ventil kopie_ordner: {', '.join(frei)}). Nichts kopiert."
+                    rc, _ = await self._sh(conn, f"test -d {q(e)}")
+                    if rc:
+                        return f"Fehler: {x} ist kein Ordner. Nichts kopiert."
+                    echte.append(e)
+                wurzel = echte[0]
+                if any(not e.startswith(wurzel + "/") for e in echte[1:]):
+                    return "Fehler: Ein Unterordner liegt über einen Symlink außerhalb von pfad. Nichts kopiert."
+                was = " ".join(q("./" + e[len(wurzel) + 1:]) for e in echte[1:]) or "."
+                geheim = "\\( " + " -o ".join(f"-iname {q(m)}" for m in HOLEN_AUSSER) + " \\)"
+                finde = f"cd {q(wurzel)} && find {was} -type f ! {geheim}"
+                await status("Dateien zählen")
+                rc, aus = await self._sh(conn, f"{finde} -printf '%s\\n' | awk '{{n++; s+=$1}} END {{printf \"%d %.0f\\n\", n, s}}'; "
+                                               f"find {was} -type f {geheim} | wc -l; find {was} -type l | wc -l")
+                zahlen = aus.split()
+                if rc or len(zahlen) != 4 or not all(z.isdigit() for z in zahlen):
+                    return f"Fehler: Ordner nicht lesbar: {self._kurz(aus)}"
+                n, groesse, aus_geheim, links = map(int, zahlen)
+                _, aus = await self._sh(conn, f"cd {q(wurzel)} && find {was} \\( -type f {geheim} -o -type l \\) | head -n 30")
+                fehlt = ", ".join(z[2:] for z in aus.splitlines())
+                if not n:
+                    return f"Fehler: keine kopierbaren Dateien in {pfad} (ausgelassen: {aus_geheim} mit Zugangsdaten, {links} Symlinks)."
+                if groesse > v.kopie_max_mb * 1_000_000:
+                    return f"Fehler: {groesse / 1e6:.0f} MB, erlaubt sind {v.kopie_max_mb} MB (Ventil kopie_max_mb). Mit unterordner eingrenzen."
+                if shutil.disk_usage(basis).free < groesse * 2.2 + 200_000_000:
+                    return "Fehler: zu wenig freier Platz im Zielordner. Nichts kopiert."
+                name = re.sub(r"[^A-Za-z0-9._-]", "_", wurzel.rsplit("/", 1)[-1]).lstrip(".") or "ordner"
+                ziel = basis / time.strftime("%Y-%m-%d") / f"unraid-{name}-{time.strftime('%H%M%S')}-{secrets.token_hex(2)}"
+                ziel.parent.mkdir(exist_ok=True)
+                teil, archiv = Path(f"{ziel}.unvollstaendig"), Path(f"{ziel}.tar.gz.teil")
+                await status(f"{n} Dateien kopieren ({groesse / 1e6:.1f} MB)")
+                r = await roh(f"set -o pipefail; {finde} -print0 | tar --null --no-recursion -T - -czf -", stdout=str(archiv))
+                if r.exit_status:
+                    return f"Fehler: Kopieren abgebrochen (exit {r.exit_status}): {self._kurz((r.stderr or b'').decode('utf-8', 'replace'))}"
+                await status("Prüfsummen vergleichen")
+                s = await roh(f"set -o pipefail; {finde} -print0 | xargs -0 sha256sum -z --")
+                if s.exit_status:
+                    return f"Fehler: Prüfsummen auf Unraid nicht lesbar: {self._kurz((s.stderr or b'').decode('utf-8', 'replace'))}"
+            soll = {}
+            for z in s.stdout.split(b"\0"):
+                if z:
+                    soll[os.path.normpath(os.fsdecode(z[66:]))] = z[:64].decode()
+
+            def auspacken():
+                ist = {}
+                teil.mkdir()
+                with tarfile.open(archiv, "r:gz") as t:
+                    for m in t:
+                        rel = os.path.normpath(m.name)
+                        if not m.isfile() or rel.startswith(("/", "..")):
+                            raise ValueError(f"unerwarteter Eintrag im Archiv: {m.name!r}")
+                        d = teil / rel
+                        d.parent.mkdir(parents=True, exist_ok=True)
+                        h = hashlib.sha256()
+                        with t.extractfile(m) as quelle, open(d, "xb") as f:
+                            while b := quelle.read(1 << 20):
+                                h.update(b)
+                                f.write(b)
+                        os.utime(d, (m.mtime, m.mtime))
+                        ist[rel] = h.hexdigest()
+                return ist
+
+            ist = await asyncio.to_thread(auspacken)
+            if ist != soll:
+                falsch = sorted(k for k in soll.keys() | ist.keys() if soll.get(k) != ist.get(k))
+                return (f"Fehler: {len(falsch)} Dateien weichen vom Original ab, z. B. {', '.join(ascii(k) for k in falsch[:5])}. "
+                        "Kopie verworfen. Vermutlich wurde währenddessen geschrieben: noch einmal versuchen.")
+            teil.rename(ziel)
+            je: dict = {}
+            for k in ist:
+                je[k.split("/", 1)[0] if "/" in k else "(oberste Ebene)"] = je.get(k.split("/", 1)[0] if "/" in k else "(oberste Ebene)", 0) + 1
+            return (f"VOLLSTÄNDIG: {ziel}\n{len(ist)} Dateien, {groesse / 1e6:.1f} MB, alle per SHA-256 mit dem Original verglichen.\n"
+                    + "Je Ordner: " + ", ".join(f"{k} {c}" for k, c in sorted(je.items())[:40])
+                    + f"\nAusgelassen: {aus_geheim} Dateien mit Zugangsdaten, {links} Symlinks, leere Ordner."
+                    + (f" Dem Nutzer nennen, falls davon etwas gebraucht wird: {_schwaerzen(fehlt)}" if fehlt else "")
+                    + "\nDie Inbox wird regelmäßig aufgeräumt: Dauerhaftes woanders ablegen. Auf Unraid wurde nichts geändert.")
+        except asyncio.TimeoutError:
+            return f"Fehler: dauerte länger als {v.timeout} s (Ventil timeout). Mit unterordner eingrenzen."
+        except (OSError, ValueError, tarfile.TarError) as e:
+            return f"Fehler: {e}. Kopie verworfen."
+        finally:
+            if archiv:
+                archiv.unlink(missing_ok=True)
+                shutil.rmtree(teil, ignore_errors=True)
+            await status("Kopieren beendet", True)
+
     async def unraid_docker(self, befehl: str, __event_emitter__=None) -> str:
         """
         Lesender Docker-Befehl auf Unraid zur Fehlersuche, ohne das Wort docker: z. B. "ps -a",
@@ -847,7 +988,7 @@ class Tools:
         """
         Führt Befehle in einem laufenden Container auf Unraid aus (docker exec), mehrere in einer Verbindung, z. B. container="nc", befehle=["occ status", "ls -ln /config/www/nextcloud/config", "tail -n 100 /data/nextcloud.log"].
         Erlaubt: occ (Nextcloud; lesend immer, ändernd per Ventil; Benutzer-, Verschlüsselungs- und Löschbefehle gesperrt), ls, cat, head, tail, grep, find, stat, readlink, realpath, id, whoami, ps, df, du, env, printenv, date, wc, which, test, php -v/-m, nginx -t; ändernd: chown, chmod, cp (überschreibt nie), mkdir, touch unter freigegebenen Pfaden.
-        Keine Shell, kein rm/mv. Passwörter, Tokens und Schlüssel in der Ausgabe werden durch *** ersetzt; Dateien mit Zugangsdaten (z. B. config.php) dürfen daher gelesen werden.
+        Keine Shell, kein rm/mv, keine Dateiübertragung (ganze Ordner kopiert unraid_ordner_holen). Passwörter, Tokens und Schlüssel in der Ausgabe werden durch *** ersetzt; Dateien mit Zugangsdaten (z. B. config.php) dürfen daher gelesen werden.
         :param container: Containername, z. B. nc
         :param befehle: Liste der Befehle (als Liste, nicht als Text), höchstens 10
         :param benutzer: optional Benutzer im Container (-u), z. B. abc oder 99:100
