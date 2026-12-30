@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_now
+from PIL import Image
 
 from .const import DOMAIN, DOTS_PER_MM
 from .printer import Printer, PrinterError
@@ -39,15 +40,21 @@ class Unreachable(Exception):
     """Der Drucker ist aus oder außer Reichweite. Es wurde nichts gedruckt."""
 
 
+def _render(label: Label) -> Image.Image:
+    return render_label(
+        label["text"], label.get("qr"), label.get("laenge"), label.get("schrift")
+    )
+
+
 def build_preview(label: Label) -> tuple[bytes, float]:
     """Erzeuge PNG und Länge in Millimetern."""
-    image = render_label(label["text"], label.get("qr"), label.get("laenge"))
+    image = _render(label)
     return to_png(image), round(image.width / DOTS_PER_MM, 1)
 
 
 def build_job(label: Label) -> Job:
     """Kodiere ein Etikett für den Drucker."""
-    image = render_label(label["text"], label.get("qr"), label.get("laenge"))
+    image = _render(label)
     columns = image_to_columns(image)
     return encode_job([columns] * label.get("kopien", 1), label.get("dichte", 4))
 

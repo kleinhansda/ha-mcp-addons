@@ -13,6 +13,20 @@ drucken:
       default: false
       selector:
         boolean:
+    schrift:
+      default: plakat
+      selector:
+        select:
+          translation_key: schrift
+          mode: dropdown
+          options:
+            - klassisch
+            - schmal
+            - rund
+            - serif
+            - schreibmaschine
+            - handschrift
+            - plakat
     laenge:
       selector:
         number:

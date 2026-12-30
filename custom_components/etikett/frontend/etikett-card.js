@@ -41,6 +41,31 @@ const VORLAGEN = {
   },
 };
 
+const SCHRIFTEN = {
+  plakat: "Plakat (nur Großbuchstaben)",
+  klassisch: "Klassisch",
+  schmal: "Schmal",
+  rund: "Rund",
+  serif: "Serif",
+  schreibmaschine: "Schreibmaschine",
+  handschrift: "Handschrift",
+};
+const MERKER = "etikett-card-schrift";
+const gemerkt = () => {
+  try {
+    return localStorage.getItem(MERKER);
+  } catch {
+    return null;
+  }
+};
+const merken = (schrift) => {
+  try {
+    localStorage.setItem(MERKER, schrift);
+  } catch {
+    /* ohne Speicher gilt die Wahl bis zum Neuladen */
+  }
+};
+
 const STIL = `
   :host { display: block; }
   ha-card { padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
@@ -56,7 +81,7 @@ const STIL = `
   button { font: inherit; color: var(--primary-text-color); cursor: pointer; border: 1px solid var(--divider-color);
     background: transparent; border-radius: 12px; min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center;
     justify-content: center; gap: 6px; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   button:disabled { opacity: .45; cursor: default; }
   .vorlagen { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
   .vorlagen button[aria-pressed="true"], .umschalter[aria-pressed="true"] { border-color: var(--primary-color); color: var(--primary-color);
@@ -65,8 +90,9 @@ const STIL = `
   .rund { width: 44px; padding: 0; }
   .blank { border-color: transparent; }
   label { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; color: var(--secondary-text-color); }
-  input, textarea { font: inherit; font-size: 1rem; color: var(--primary-text-color); border: 1px solid var(--divider-color); border-radius: 10px;
+  input, textarea, select { font: inherit; font-size: 1rem; color: var(--primary-text-color); border: 1px solid var(--divider-color); border-radius: 10px;
     background: var(--input-fill-color, var(--secondary-background-color)); padding: 10px 12px; width: 100%; box-sizing: border-box; }
+  select { min-height: 44px; }
   textarea { resize: vertical; min-height: 68px; }
   .felder { display: flex; flex-direction: column; gap: 10px; }
   .band { background: var(--secondary-background-color); border-radius: 12px; padding: 14px; min-height: 72px;
@@ -176,6 +202,17 @@ class EtikettCard extends HTMLElement {
     $.felder = el("div", { class: "felder" });
     $.qr = el("input", { type: "text", placeholder: "Link oder Text", maxlength: 500, oninput: () => this._vorschau() });
     $.qrFeld = el("label", { hidden: true }, "Inhalt des QR-Codes", $.qr);
+    $.schrift = el(
+      "select",
+      {
+        onchange: () => {
+          merken($.schrift.value);
+          this._vorschau();
+        },
+      },
+      ...Object.entries(SCHRIFTEN).map(([id, name]) => el("option", { value: id }, name))
+    );
+    this._schriftWaehlen(this._config.schrift || gemerkt());
     $.band = el("div", { class: "band" });
     $.mass = el("div", { class: "klein" });
     $.qrKnopf = el(
@@ -211,6 +248,7 @@ class EtikettCard extends HTMLElement {
         el("div", { class: "kopf" }, el("h2", {}, this._config.title || "Etiketten"), $.status),
         $.vorlagen,
         $.felder,
+        el("label", {}, "Schrift", $.schrift),
         $.qrFeld,
         el("div", {}, $.band, $.mass),
         el(
@@ -252,6 +290,10 @@ class EtikettCard extends HTMLElement {
     this._vorschau();
   }
 
+  _schriftWaehlen(schrift) {
+    this.$.schrift.value = SCHRIFTEN[schrift] ? schrift : "plakat";
+  }
+
   _qrSchalten(an) {
     this._qrAn = an;
     this.$.qrFeld.hidden = !an;
@@ -260,7 +302,7 @@ class EtikettCard extends HTMLElement {
   }
 
   _etikett() {
-    const etikett = { text: VORLAGEN[this._vorlage].text(this._werte[this._vorlage]) };
+    const etikett = { text: VORLAGEN[this._vorlage].text(this._werte[this._vorlage]), schrift: this.$.schrift.value };
     const qr = this.$.qr.value.trim();
     if (this._qrAn && qr) etikett.qr = qr;
     return etikett;
@@ -340,6 +382,7 @@ class EtikettCard extends HTMLElement {
     this._qrAn = Boolean(etikett.qr);
     this.$.qrFeld.hidden = !this._qrAn;
     this.$.qrKnopf.setAttribute("aria-pressed", String(this._qrAn));
+    this._schriftWaehlen(etikett.schrift);
     this._waehle("frei");
     this.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -396,8 +439,8 @@ class EtikettCard extends HTMLElement {
             e,
             knopf("Bearbeiten", "mdi:pencil", () => this._laden(e)),
             knopf("Nachdrucken", "mdi:printer", () => {
-              const { text, qr, laenge, kopien, dichte } = e;
-              this._senden(JSON.parse(JSON.stringify({ text, qr, laenge, kopien, dichte })));
+              const { text, qr, schrift, laenge, kopien, dichte } = e;
+              this._senden(JSON.parse(JSON.stringify({ text, qr, schrift, laenge, kopien, dichte })));
             }),
             knopf("Löschen", "mdi:delete-outline", () => entfernen(e))
           )

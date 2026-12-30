@@ -23,7 +23,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from . import api
-from .const import DOMAIN, MAX_LENGTH_MM
+from .const import DEFAULT_FONT, DOMAIN, FONTS, MAX_LENGTH_MM
 from .manager import EtikettManager, build_preview
 from .printer import PrinterError
 
@@ -37,6 +37,7 @@ SERVICE_SCHEMA = vol.Schema(
         vol.Optional("text", default=""): vol.All(cv.string, vol.Length(max=500)),
         vol.Optional("qr"): vol.All(cv.string, vol.Length(max=500)),
         vol.Optional("datum", default=False): cv.boolean,
+        vol.Optional("schrift", default=DEFAULT_FONT): vol.In(FONTS),
         vol.Optional("laenge"): vol.All(
             vol.Coerce(int), vol.Range(min=10, max=MAX_LENGTH_MM)
         ),
@@ -74,7 +75,7 @@ async def _drucken(call: ServiceCall) -> ServiceResponse:
     manager = find_entry(hass, call.data.get("drucker")).runtime_data
     label = {
         key: call.data[key]
-        for key in ("text", "qr", "laenge", "kopien", "dichte")
+        for key in ("text", "qr", "schrift", "laenge", "kopien", "dichte")
         if call.data.get(key)
     }
     label["text"] = call.data["text"].strip()

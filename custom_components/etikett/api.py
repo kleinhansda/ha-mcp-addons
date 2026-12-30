@@ -10,12 +10,13 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
-from .const import DOMAIN, MAX_LENGTH_MM
+from .const import DOMAIN, FONTS, MAX_LENGTH_MM
 from .manager import EtikettManager, build_preview
 
 LABEL_FIELDS = {
     vol.Optional("text", default=""): vol.All(str, vol.Length(max=500)),
     vol.Optional("qr"): vol.Any(None, vol.All(str, vol.Length(max=500))),
+    vol.Optional("schrift"): vol.Any(None, vol.In(FONTS)),
     vol.Optional("laenge"): vol.Any(
         None, vol.All(vol.Coerce(int), vol.Range(min=10, max=MAX_LENGTH_MM))
     ),
