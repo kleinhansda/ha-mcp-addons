@@ -1,7 +1,7 @@
 """
 title: Unraid
 author: David
-version: 0.8.0
+version: 0.8.1
 description: Docker-Compose-Stacks auf dem Unraid-Server per SSH: auflisten, lesen, anlegen und ändern (mit Prüfung und Sicherung), starten, stoppen, Logs, vor Updates sichern (Compose-Dateien und PostgreSQL-Dump); freigegebene Ordner bytegenau in die Inbox kopieren (z. B. für Migrationen); dazu lesende Docker-Befehle, lesende Host-Abfragen und docker exec mit Befehlsliste (z. B. occ, Logs, Rechte). Serverstatus, Systemprotokoll, Array und Docker-Dienst starten (stoppen nur per Ventil), unbenutzte Images löschen. Lange Befehle laufen als Hintergrund-Job weiter (Stand mit unraid_job_status). Jede Ausgabe wird vor der Übergabe an das Modell von Passwörtern, Tokens und Schlüsseln bereinigt. Schlüssel und Host-Fingerprint nur in den Ventilen.
 requirements: asyncssh
 """
@@ -461,16 +461,17 @@ class Tools:
         return self._kurz("\n".join(teile))
 
     async def unraid_stack_schreiben(self, name: str, compose: Optional[str] = None, env: Optional[str] = None, neu: bool = False,
-                                     __event_emitter__=None) -> str:
+                                     sicherung: bool = True, __event_emitter__=None) -> str:
         """
         Legt einen Stack an (neu=true) oder ersetzt dessen docker-compose.yml und optional .env. Prüft vorher mit
-        docker compose config; die bisherigen Dateien kommen nach backup/ im Stack-Ordner. Startet nichts.
+        docker compose config; die bisherigen Dateien kommen nach backup/ im Stack-Ordner, außer bei sicherung=false. Startet nichts.
         Soll nur die .env anders werden (z. B. eine Version), compose weglassen: docker-compose.yml bleibt dann bytegenau.
         In env Werte mit *** lassen, um bisherige Geheimnisse zu behalten. Die Antwort nennt die geänderten Zeilen.
         :param name: Stack-Name, z. B. formbricks
         :param compose: vollständiger Inhalt der docker-compose.yml ohne die Anzeigezeilen (===); weglassen, wenn sie gleich bleibt
         :param env: optional vollständiger Inhalt der .env (KEY=Wert je Zeile)
         :param neu: true für einen neuen Stack; ein bestehender wird dann nicht überschrieben
+        :param sicherung: false, wenn der Nutzer keine Sicherung möchte; dann ohne Rückfrage und ohne Kopie ändern
         :return: Ergebnis der Prüfung, geänderte Zeilen und abgelegte Sicherung
         """
         if not self.valves.schreiben_erlaubt:
@@ -534,7 +535,9 @@ class Tools:
                     await self._sh(conn, f"rmdir {q(ordner)} 2>/dev/null")
                 return "Fehler: docker compose config lehnt die Datei ab, nichts geändert:\n" + self._kurz(pruef)
             schritte = []
-            if vorhanden:
+            if vorhanden and not sicherung:
+                schritte.append("ohne Sicherung")
+            elif vorhanden:
                 await self._sh(conn, f"mkdir -p {q(ordner + '/backup')} && cp -p {q(ordner + '/docker-compose.yml')} "
                                      f"{q(ordner + '/backup/docker-compose.' + stempel + '.yml')}")
                 schritte.append(f"Sicherung backup/docker-compose.{stempel}.yml")
