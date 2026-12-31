@@ -58,6 +58,10 @@ async def main():
     r = await v("immich"); check(N in r and "unvollstaendig" not in r, "Sicherungen auflisten, nur fertige", r)
     for s, h in (("../immich-pre-20261229-091839", None), ("nc-20261229-091839", None), ("immich-x-20261229-101010.unvollstaendig", None), ("immich-20200101-000000", None), (N, ["../x"]), (N, ["name"]), (N, [u.OVERRIDE])):
         r = await v("immich", s, h); check(r.startswith("Fehler") and cy() == C and ey() == E, f"abgelehnt: {s} {h}", r)
+    frisch(); r = await w("immich", C.decode().replace("x:", "y:"), env=E.decode().replace("v3.2.4", "v4.0.1"), sicherung=False)
+    check(b"image: y:" in cy() and b"v4.0.1" in ey() and not (st / "backup").exists() and "ohne Sicherung" in r and sorted(x.name for x in st.iterdir()) == [".env", "docker-compose.yml"], "sicherung=False: geändert, keine Kopie", r)
+    frisch(); r = await w("immich", C.decode() + "# KAPUTT\n", sicherung=False); check(r.startswith("Fehler") and cy() == C, "sicherung=False: Prüfung bleibt", r)
+    frisch(); r = await w("immich", C.decode().replace("x:", "y:")); check(len(list((st / "backup").iterdir())) == 1, "Vorgabe: mit Kopie", r); frisch()
     t.valves.schreiben_erlaubt = False; r = await v("immich", N, [".env"]); check("abgeschaltet" in r, "Ventil schreiben_erlaubt gilt", r)
     t.valves.schreiben_erlaubt = True; (b / "stack/.env").write_bytes(b"kaputt"); r = await v("immich", N, [".env"]); check(r.startswith("Fehler") and ey() == E, "beschädigte Sicherung wird nicht eingespielt", r)
 try:
