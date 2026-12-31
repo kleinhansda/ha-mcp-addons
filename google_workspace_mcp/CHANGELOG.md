@@ -4,6 +4,10 @@ Neue Versionen von mcp-auth-proxy trägt der Workflow `update.yml` automatisch e
 nachdem der Selbsttest auf aarch64 und amd64 bestanden ist. workspace-mcp und seine
 Abhängigkeiten sind in `requirements.txt` fest eingetragen und werden von Hand aktualisiert.
 
+## 1.0.11 (2026-12-31)
+
+- mcp-auth-proxy 2.11.5 → 2.12.0
+
 ## 1.0.10 (2026-12-27)
 
 - **Der Download-Ordner wird nicht mehr aufgeräumt.** workspace-mcp löschte vor jedem Download alle
